@@ -1,0 +1,6 @@
+allowBuilds:
+  '@parcel/watcher': true
+
+minimumReleaseAgeExclude:
+  - '@wovenui/components@1.4.3'
+  - '@wovenui/core@2.6.1'

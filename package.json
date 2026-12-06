@@ -1,0 +1,130 @@
+{
+  "name": "@wovenui/react",
+  "version": "1.0.0",
+  "description": "WovenUI components for React: typed components and an SCSS layer over @wovenui/components.",
+  "keywords": [
+    "react",
+    "react-components",
+    "ui-components",
+    "component-library",
+    "design-system",
+    "wovenui",
+    "wovenui-core",
+    "typescript",
+    "server-components",
+    "rsc",
+    "nextjs",
+    "data-table",
+    "tanstack-table",
+    "dialog",
+    "popover",
+    "modal",
+    "toast",
+    "tooltip",
+    "dark-mode",
+    "themes",
+    "rtl",
+    "accessible",
+    "native-html",
+    "sass",
+    "scss"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "AALA IT Solutions",
+    "url": "https://aalasolutions.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WovenUI/react.git"
+  },
+  "homepage": "https://wovenui.com/react/",
+  "bugs": {
+    "url": "https://github.com/WovenUI/react/issues"
+  },
+  "type": "module",
+  "sideEffects": [
+    "./styles/**"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./components/-*": null,
+    "./services/-*": null,
+    "./utils/-*": null,
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./styles/*": {
+      "sass": "./styles/*",
+      "default": "./styles/*"
+    },
+    "./llms-full.txt": "./dist/llms-full.txt",
+    "./llms.txt": "./dist/llms.txt"
+  },
+  "files": [
+    "dist",
+    "styles",
+    "!styles/*.md",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "try": "node scripts/try.mjs",
+    "typecheck": "tsc --noEmit",
+    "prepack": "tsdown && node scripts/build-docs.mjs",
+    "docs": "node scripts/build-docs.mjs",
+    "docs:dev": "node scripts/build-docs.mjs && vite --config docs-app/vite.config.mjs",
+    "docs:build": "node scripts/build-docs.mjs && vite build --config docs-app/vite.config.mjs && node scripts/prerender.mjs",
+    "check:coverage": "node scripts/check-coverage.mjs",
+    "lint:publish": "pnpm prepack && publint --level error && attw --pack . --profile esm-only --exclude-entrypoints ./llms-full.txt ./llms.txt --include-entrypoints ./components/button ./services/dialogs ./utils/constants"
+  },
+  "dependencies": {
+    "@dnd-kit/react": "0.5.3",
+    "@tanstack/react-table": "9.3.1",
+    "@wovenui/components": "^1.4.3"
+  },
+  "peerDependencies": {
+    "@wovenui/core": "^2.6.1",
+    "react": "^18.3.0 || ^19.0.0",
+    "react-dom": "^18.3.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@fontsource/inter": "5.3.0",
+    "@phosphor-icons/web": "^2.1.2",
+    "@resvg/resvg-js": "2.6.2",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@wovenui/components": "^1.4.3",
+    "@wovenui/core": "^2.6.1",
+    "expressive-code": "0.44.2",
+    "jsdom": "^31.0.1",
+    "publint": "^0.3.25",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.3",
+    "sass-embedded": "^1.108.2",
+    "satori": "0.33.5",
+    "tsdown": "^0.23.8",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@11.25.0",
+  "publishConfig": {
+    "access": "public"
+  }
+}
