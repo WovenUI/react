@@ -1,0 +1,8 @@
+// src/styles/app.scss
+@use "@wovenui/core" as * with (
+  $brand: #266591,
+  $generate-utility-classes: true,
+  $feature-flags: ("tooltips": false),
+);
+
+@use "@wovenui/react/styles/index";

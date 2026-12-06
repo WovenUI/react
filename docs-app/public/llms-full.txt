@@ -1,0 +1,4193 @@
+# WovenUI React LLM Guide
+
+**Package**: `@wovenui/react`. Typed React components that render `@wovenui/components` markup on `@wovenui/core` tokens.
+
+**Purpose**: Drop this file into a project so an AI assistant writes correct WovenUI React code.
+
+Generated from each component's source. Markup contract: https://wovenui.com/components/llms-full.txt. Core reference: https://wovenui.com/llms-full.txt. Index of the React docs: https://wovenui.com/react/llms.txt.
+
+## Contents
+
+1. What @wovenui/react is
+2. Choosing the form
+3. Install
+4. Rules
+5. Components, then one section per component
+6. Limitations
+7. Anti-patterns
+8. Anti-hallucination table
+
+## What @wovenui/react is
+
+`@wovenui/react` is the React layer of the WovenUI design system. It renders the markup of the `@wovenui/components` CSS kit, which is styled with the tokens of `@wovenui/core`. Each layer has its own guide:
+
+- `@wovenui/core` (peer dependency, `^2.6.1`): tokens, light and dark themes, utility classes and SCSS mixins. Guide: https://wovenui.com/llms-full.txt.
+- `@wovenui/components` (dependency, `^1.4.3`): the CSS kit. Its classes and markup (`wu-btn`, `wu-modal`) are the contract every framework kit renders. Guide: https://wovenui.com/components/llms-full.txt.
+- `@wovenui/react` (this guide): 70 typed React components, hooks for the kit services, and an SCSS layer for the parts the CSS kit leaves to an app.
+
+`@wovenui/ember` (https://wovenui.com/ember/) is the sibling kit for Ember. The React kit ports it component by component: prop names are the Ember argument names, behavior follows the Ember source, and both kits render the same CSS kit markup.
+
+### What it gives you
+
+- **Server components.** 35 of the 70 components have no state, no effects and no `'use client'` directive, so they render in React Server Components and send no component JavaScript to the browser. They are listed under Rules.
+- **Native browser features.** `Modal`, `Drawer` and `ConfirmModal` render a native `dialog` opened with `showModal()`, so the browser provides the top layer, the inert page behind it and Escape. `Popover`, the `Dropdown` menu and the `Field` help panel use the native `popover` attribute. Menus, popovers and tooltips render into a `wu-layer`, at body level or inside the open dialog that holds their trigger, so no ancestor with `overflow: hidden` clips them.
+- **The CSS kit, unchanged.** Components render `@wovenui/components` classes, plus a few classes from this package's `styles/` for parts the CSS kit lacks. The rendered markup is what the CSS kit guide describes, so its modifiers, core utility classes and your `className` all apply to it.
+- **Theming from core.** The markup reads `--wu-*` tokens, so components follow `data-theme` (`light`, `dark`, `inverse`) set on any ancestor, and the app's core configuration (`$brand`, theme maps). The kit adds no theme provider. A tooltip can take a fixed theme with `data-tooltip-theme`.
+- **Right to left.** Placements are logical (`start`, `end`), icons named with `left` or `right` mirror under `dir="rtl"`, and `DataTable` mirrors pinned columns and resizing.
+- **Typed and tree-shakable.** Components export their props types (`ButtonProps`). Each component is also its own module (`@wovenui/react/components/button`), and `package.json` marks only the styles as side effects.
+- **Data table.** `DataTable` builds on TanStack Table (`@tanstack/react-table` 9.3.1) for sort, order, pin, size, visibility and expand state, and on dnd-kit (`@dnd-kit/react` 0.5.3) for column and row dragging. Both are dependencies of this package; the app does not install them.
+
+### React versions
+
+The peer range is `react` and `react-dom` `^18.3.0 || ^19.0.0`. Tested on React 18.3 and 19: the full test suite runs on each of these versions in CI, with the typecheck, and any React warning fails the run.
+
+## Choosing the form
+
+| Need | Write |
+| --- | --- |
+| A part the kit has a component for | `<Button variant="brand" text="Save" />` |
+| A server component in server code | Its own module: `import { Card } from '@wovenui/react/components/card';` |
+| A confirm or alert from an event handler | `const dialogs = useDialogs();` then `await dialogs.confirm({ title: 'Archive unit?' })`, which resolves true or false |
+| A confirm dialog whose open state you own | `<ConfirmModal open={open} title="Archive unit?" onConfirm={archive} onClose={close} />` |
+| A toast | `const notifications = useNotifications();` then `notifications.success('Saved')` |
+| A tooltip | `data-tooltip="Re-pair device"` on any element; there is no `Tooltip` component |
+| An overlay of your own, anchored to a trigger | `const layer = useLayer();` then `createPortal(panel, layer.elementFor(trigger))` when it opens |
+| Spacing and layout around components | Core utility classes in `className` (`className="mt-4"`), or `@include apply(...)` in your SCSS |
+| Markup the CSS kit styles but no React component wraps | The markup from the CSS kit guide, with `className` |
+
+## Install
+
+- `pnpm add @wovenui/react @wovenui/components @wovenui/core sass-embedded`. `@wovenui/core` is a peer dependency the app configures; `react` and `react-dom` are peers too.
+- In the global stylesheet, configure core first with its utility classes on and its CSS tooltips off, then load the kit once: `@use "@wovenui/core" as * with ($generate-utility-classes: true, $feature-flags: ("tooltips": false));` followed by `@use "@wovenui/react/styles/index";`. The kit markup uses core utility classes, so they must be on; with the CSS tooltips off, one tooltip shows, not two. Compile through a bundler that resolves the package `sass` exports, such as Vite.
+- Wrap the app once in `<WovenProvider>` (`import { WovenProvider } from '@wovenui/react';`). It holds the services and mounts the hosts after the app content, in this order: `ToastRegion`, `LayerHost`, `TooltipHost`, `DialogHost`. With `hosts={false}` the app mounts the four hosts itself, in the same order, inside the provider.
+- Icons: `Icon` and every `icon` prop that is a lowercase kebab name render Phosphor icon font classes (`ph ph-{name}`). The kit ships no icons; the app loads the Phosphor icon font.
+
+## Rules
+
+- Components are named exports of `@wovenui/react` (`import { Button } from '@wovenui/react';`), or of their own module (`import { Button } from '@wovenui/react/components/button';`), invoked as JSX (`<Button />`). Services are hooks (`useNotifications()`, `useWovenStorage()` for `woven-storage`) that work only inside `WovenProvider`.
+- Server components: `Avatar`, `AvatarGroup`, `Badge`, `BtnGroup`, `Card`, `CellEmpty`, `CellLink`, `CellMuted`, `CellNumber`, `CellPerson`, `CellTag`, `CellText`, `DescList`, `DetailPage`, `Divider`, `Dot`, `EmptyState`, `FieldMessage`, `FormActions`, `Icon`, `InfoRow`, `InputGroup`, `List`, `ListItem`, `PageHeader`, `Panel`, `ProgressCircle`, `Skeleton`, `Spinner`, `Stat`, `Text`, `Timeline`, `TimelineItem`, `Title`, `Toolbar` have no state, no effects and no event handlers, and render in React Server Components. Every other component, the provider and the hooks are client modules marked `'use client'`.
+- In server code, import a server component from its own module (`import { Card } from '@wovenui/react/components/card';`), not from `@wovenui/react`: the package entry re-exports the whole kit, so importing it there adds every client component to the page's JavaScript.
+- Props are only those listed for each component. Unknown values for a variant or size prop render the default look.
+- Callbacks are props named `onX`, passed a function (`onClick={save}`). Controlled controls take `value` or `checked` and report changes in `onInput` or `onChange`, which receive the new value first and the event second.
+- Named blocks are props of the same name holding nodes (`actions={<Button text="Archive" />}`); the default block is `children`. Where a block and a string prop share a name, as `icon` does, a string is the value and a node is the block.
+- Kit classes come from `@wovenui/components`. Pass extra classes as `className`, which is appended to the kit classes, and other attributes as plain props; each component lists under Attributes where they land (usually the root element). `ref` reaches that element: client components forward it, on React 18.3 and 19; server components take `ref` only on React 19, where it is a plain prop.
+- Color and emphasis words use core role names (`brand`, `success`, `danger`, `warning`, `info`). Never `primary`.
+
+## Components
+
+- `Accordion`: Shows a stack of collapsible panels, one per item, built on native `details` and `summary`.
+- `Alert`: Shows a message box with an optional title, description, action row and dismiss button.
+- `Autocomplete`: Picks one record from a list filtered as the user types, local or searched remotely, with an optional create row.
+- `AvatarGroup`: Overlaps several avatars into one stack, for assignees and participants.
+- `Avatar`: Shows a person or entity as an image, initials or a glyph, with an optional presence dot.
+- `Badge`: Shows a short label, a count or a status dot, inline or pinned to the corner of its children.
+- `Breadcrumb`: Shows the path to the current page as a trail of links.
+- `BtnGroup`: Lays out a run of buttons, either joined into one bar or spaced in a row.
+- `Button`: Triggers an action, submits a form, or links to a page.
+- `Card`: Groups related content in a bordered surface with an optional header, body and footer.
+- `CellEmpty`: Shows a muted dash in a table cell that has no value.
+- `CellLink`: Shows a value as a brand colored link in a table cell.
+- `CellMuted`: Shows a secondary value as muted text in a table cell, with the full text as its title.
+- `CellNumber`: Shows a whole number in a table cell, grouped for the locale.
+- `CellPerson`: Shows a person in a table cell: an extra small avatar with initials, then the name on one line.
+- `CellTag`: Shows a value as a kit tag in a table cell, cut with an ellipsis when it does not fit.
+- `CellText`: Shows a value as regular text in a table cell, with the full text as its title.
+- `Checkbox`: Toggles one boolean option with a native checkbox inside its label.
+- `ConfirmModal`: Asks the user to confirm or cancel one action in a native modal `dialog`.
+- `DataTable`: Shows rows of records in columns, with optional sorting, selection, pinning, reordering, resizing, tree rows and cell editing.
+- `DescList`: Shows term and description pairs in a native description list.
+- `DetailPage`: Lays out a record page: a page header with parent crumbs, title, meta and actions, then the body.
+- `DialogHost`: Renders the confirm and alert dialogs opened through `useDialogs`.
+- `Divider`: Separates content with a horizontal or vertical rule, optionally with a centered label.
+- `Dot`: Marks a status with a small colored dot.
+- `Drawer`: Slides a modal panel in from an edge of the screen for filters, edit forms and previews.
+- `Dropdown`: Picks one value from a list, or opens an action menu from a custom trigger.
+- `EmptyState`: Fills an empty list, table or panel with an icon, a title, a short explanation and actions.
+- `FieldGroup`: Groups related controls, usually checkboxes or radios, under one legend with one message.
+- `FieldMessage`: Renders the message line shared by `Field` and `FieldGroup`.
+- `Field`: Wraps one control with its label and message, and wires them together.
+- `FormActions`: Lines up the buttons at the end of a form.
+- `Icon`: Renders a Phosphor icon by name.
+- `InfoRow`: Shows one label and value pair on a line, for summaries inside a card or panel.
+- `InputGroup`: Joins a control with text addons before or after it, such as a currency or a URL scheme.
+- `Input`: Single-line text input, with optional prefix, suffix and clear button.
+- `LayerHost`: Mounts the body-level layer that hosts dropdown menus, popovers and tooltips.
+- `ListItem`: One row with main content and trailing actions, for lists built from your own items.
+- `ListPage`: Lays out a record list page: header, optional summary and switcher, toolbar, body and footer.
+- `List`: Renders a list of short rows from strings, labeled items or your own list items.
+- `Modal`: Shows a modal dialog with a header, a body and an optional footer.
+- `PageHeader`: Heads a page with its title, a subtitle, a breadcrumb row, meta facts and actions.
+- `Pagination`: Pages through a long list: a range status, previous and next, page numbers and an optional per-page select.
+- `Panel`: Groups related content on a padded surface with an optional header and footer.
+- `Popover`: Opens a small non-modal panel anchored to a trigger, with an optional title and action row.
+- `ProgressCircle`: Shows a percentage as a ring, with an optional value at its center.
+- `Progress`: Shows how far a task has run as a native progress bar.
+- `Radio`: One native radio with its label; a set shares a name.
+- `Segmented`: Picks one option, or several, from a short row of segments.
+- `Select`: A native select built from a list of options.
+- `SidebarLink`: A sidebar row that runs an action instead of navigating.
+- `Sidebar`: The main navigation column, with a brand header, navigation content and a footer.
+- `Skeleton`: A loading placeholder in the shape of the content to come.
+- `Spinner`: An indeterminate loading indicator.
+- `SplitButton`: One primary action joined to a caret that opens a menu of related actions.
+- `Stat`: Shows one headline figure with its label and an optional change line.
+- `TableSection`: Frames a table with a heading row: title and meta on the start side, actions and the table options on the end side.
+- `Tabs`: Switches between views with a tab list and one panel, controlled or uncontrolled.
+- `Tag`: Labels an item with a short category, optionally removable.
+- `Text`: Renders body text with a size, tone, weight and line limit.
+- `Textarea`: Multi-line text control with a validation status.
+- `TimelineItem`: One event on a `Timeline`: title, time, body and a trailing meta line.
+- `Timeline`: Lists events in order on a vertical rail.
+- `Title`: Renders a heading whose level and visual size are chosen apart.
+- `ToastRegion`: Renders the toasts queued by `useNotifications`; `WovenProvider` mounts it once.
+- `Toggle`: On and off switch built on a native checkbox with `role="switch"`.
+- `Toolbar`: Lays out a row of controls with groups, separators and an end group.
+- `TooltipHost`: Shows the one tooltip for every `data-tooltip` trigger on the page; `WovenProvider` mounts it once.
+- `Topbar`: The application header: navigation toggle, brand, search, actions and the signed-in user.
+- `WovenProvider`: Holds the kit services and mounts the hosts once, after the app content.
+
+**Services**
+
+- `useDialogs`: Opens one confirm or alert dialog at a time from code and resolves with the answer.
+- `useLayer`: Hosts anchored overlays (menus, popovers, tooltips) at body level, or inside the open dialog that holds their trigger.
+- `useNotifications`: Queues toast messages that `ToastRegion` renders.
+- `useTooltip`: Holds the one tooltip `TooltipHost` renders, read from a trigger's `data-tooltip` attributes.
+- `useWovenStorage`: Keeps kit UI state, such as data table layouts, in the browser's `localStorage` as JSON.
+
+**Utilities**
+
+- `constants`: Shared maps from the kit's prop words to `@wovenui/components` modifier classes.
+- `dialog-focus`: Focus trap, focus restore and scroll lock shared by every modal dialog; `isTopmostDialog` tells app code whether its dialog is the one on top (for keyboard shortcuts inside a modal).
+
+## Accordion
+
+Shows a stack of collapsible panels, one per item, built on native `details` and `summary`.
+
+Open state starts from `defaultExpanded` and is then kept internally, synced from the native `toggle` event. Without `multiple`, opening a panel closes the others. A disabled item keeps its panel closed and is taken out of the tab order.
+
+- Kind: component
+- Kit classes: `wu-accordion`, `wu-accordion-item`
+- Source: `src/components/accordion.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Accordion items={accordionItems} />
+```
+
+```tsx
+<Accordion items={accordionItems} multiple defaultExpanded={['unit-details', 'check-schedule']} />
+```
+
+```tsx
+<Accordion items={accordionItems}>{(entry) => <Text size="sm" text={entry.content} />}</Accordion>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `items` | array | `[]` | Objects with `id`, `title`, `content` and optional `disabled`; each renders a `wu-accordion-item` element |
+| `multiple` | boolean | `false` | Allows several panels open at once; otherwise opening one closes the rest |
+| `defaultExpanded` | string \| array |  | Item id, or ids, open on first render; read once, internal state after that |
+| `animated` | boolean | `true` | Kit `animated` modifier; `false` opens and closes instantly |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Panel content in every item, replacing `item.content`: a function receiving the item with an added `expanded` flag, or a node |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-accordion` element; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-disabled` | Set to `true` on the trigger of a disabled item, together with `tabindex="-1"`; clicks do not toggle it |
+
+## Alert
+
+Shows a message box with an optional title, description, action row and dismiss button.
+
+Carries `role="alert"`; pass `role="status"` for a message that should not interrupt. The kit draws the role marker; `closable` adds the dismiss button as the last child, and the caller hides the alert in `onClose`, the component does not. `icon`, `showIcon`, `inline` and `banner` have no kit equivalent and are not props. A client component: it owns the dismiss click.
+
+- Kind: component
+- Kit classes: `wu-alert`, `wu-alert-title`, `wu-alert-actions`, `wu-alert-close`
+- Source: `src/components/alert.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Alert variant="success" title="Rent collected" description="$42,000 was collected this week." />
+```
+
+```tsx
+<Alert variant="danger" title="Maintenance overdue" closable onClose={dismissAlert} />
+```
+
+```tsx
+<Alert variant="warning" title="Check bounced" actions={<Button size="sm" text="Contact tenant" />} />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `variant` | brand \| success \| warning \| danger \| info |  | Kit role modifier of the same name; secondary and unknown values render the neutral alert |
+| `title` | string |  | Bold first line in `wu-alert-title`; ignored when children are given |
+| `description` | string |  | Paragraph under the title; ignored when children are given |
+| `closable` | boolean | `false` | Renders the `wu-alert-close` button, labeled "Dismiss alert" |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onClose` | `(event)` | Called when the dismiss button is clicked |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Custom content as children; replaces `title` and `description` |
+| `actions` | Buttons in the `wu-alert-actions` row under the content |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-alert` element; `className` is appended to the kit classes; a `role` passed here overrides `alert` |
+
+## Autocomplete
+
+Picks one record from a list filtered as the user types, local or searched remotely, with an optional create row.
+
+A thin wrapper over `Dropdown` in filterable mode: the input is a combobox and the list renders in the kit autocomplete markup. Passing `options` keeps the records in memory and filters them locally; omitting it switches to remote mode, where `onSearch` supplies them. Records map to options by `id` for the value and `labelKey` for the label, and the callbacks receive the record, not the option. Passing `onCreate` enables the create row. A client component: it renders the client `Dropdown`.
+
+- Kind: component
+- Kit classes: `wu-autocomplete`, `wu-autocomplete-option`, `wu-input`
+- Source: `src/components/autocomplete.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Autocomplete
+  options={buildings}
+  value={buildingId}
+  selectedName={buildingName}
+  placeholder="Search buildings"
+  onSelect={pickBuilding}
+  onClear={clearBuilding}
+/>
+```
+
+```tsx
+<Autocomplete
+  value={tenantId}
+  selectedName={tenantName}
+  placeholder="Search tenants"
+  onSearch={searchTenants}
+  onCreate={createTenant}
+  onSelect={pickTenant}
+  onClear={clearTenant}
+/>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `options` | array |  | Preloaded records, filtered locally; omit for remote mode |
+| `labelKey` | string | `name` | Record property used as the label; `id` is the value |
+| `filter` | (options, term) => array |  | Custom local match, forwarded to `Dropdown` |
+| `value` | any |  | Selected record id |
+| `selectedName` | string |  | Label of the selected record, shown in the input; forwarded as `selectedLabel` |
+| `placeholder` | string |  | Input placeholder |
+| `minChars` | number | `2` | Characters required before a remote search or a create row; 0 also renders 2 |
+| `searchDebounce` | number | `250` | Milliseconds between the last keystroke and `onSearch` |
+| `searchOnOpen` | boolean | `false` | Remote mode: searches with an empty term when the list opens |
+| `promptText` | string | `Type to search` | Empty list text before a remote search |
+| `emptyText` | string | `No results found` | Empty list text after a search |
+| `size` | xs \| sm \| md \| lg \| xl | `md` | Forwarded to the input: kit `sm` or `lg`; xs renders `sm`, xl renders `lg` |
+| `disabled` | boolean | `false` | Disables the input |
+| `status` | error \| warning \| success |  | Validation status on the input; error sets `aria-invalid` |
+| `invalid` | boolean | `false` | Alias for `status="error"` |
+| `valid` | boolean | `false` | Alias for `status="success"` |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onSearch` | `(term) => Promise<array>` | Remote mode: resolve the matching records; the host owns transport |
+| `onCreate` | `(term) => Promise<record>` | Enables the create row; resolve the new record to select it, or null to close without selecting |
+| `onSelect` | `(record)` | The chosen or created record |
+| `onClear` | `()` | Selection erased by the clear button or by emptying the input |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the dropdown wrapper around the input; `className` is appended to its classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-expanded` | On the combobox input, `true` while the list is open |
+
+## AvatarGroup
+
+Overlaps several avatars into one stack, for assignees and participants.
+
+Takes no props of its own. Pass `role="group"` and an `aria-label` when the stack names a set of people; an overflow count is an ordinary `Avatar` with initials such as `+3`. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-avatar-group`
+- Source: `src/components/avatar-group.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<AvatarGroup>
+  <Avatar initials="AM" />
+  <Avatar initials="SQ" />
+</AvatarGroup>
+```
+
+```tsx
+<AvatarGroup role="group" aria-label="Assignees">
+  <Avatar initials="AM" size="sm" />
+  <Avatar initials="+3" size="sm" />
+</AvatarGroup>
+```
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | The `Avatar` items, as children |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-avatar-group` element; `className` is appended to the kit classes |
+
+## Avatar
+
+Shows a person or entity as an image, initials or a glyph, with an optional presence dot.
+
+The first available of `src`, `initials` and `icon` renders. The accessible name is the name plus the presence word (`Nina, online`): on the image as `alt`, otherwise as `aria-label` with `role="img"`. The name is `alt`, falling back to `initials` when there is no image. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-avatar`
+- Source: `src/components/avatar.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Avatar src="https://i.pravatar.cc/100?img=12" alt="Nina Petrova" />
+```
+
+```tsx
+<Avatar initials="AM" status="success" />
+```
+
+```tsx
+<Avatar initials="SQ" size="lg" square />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `src` | string |  | Image URL; when set, initials and icon are ignored |
+| `alt` | string |  | Name of the person; image `alt`, or the `aria-label` when there is no image |
+| `initials` | string |  | Text fallback when there is no image; also the accessible name when `alt` is not passed |
+| `icon` | string |  | Literal glyph fallback when there is neither image nor initials; hidden from assistive technology |
+| `size` | xs \| sm \| md \| lg \| xl | `md` | Kit `sm` or `lg`; xs renders `sm`, xl renders `lg`, md adds no modifier |
+| `square` | boolean | `false` | Kit `tile` modifier: rounded square instead of a circle |
+| `status` | success \| warning \| danger \| secondary \| brand \| info |  | Presence dot: success online, warning away, danger busy; secondary, brand and info offline; unknown values render no dot |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-avatar` element; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `data-status` | Kit presence word on the root: `online`, `away`, `busy` or `offline` |
+| `role` | `img` on the root when there is no image and an accessible name exists |
+
+## Badge
+
+Shows a short label, a count or a status dot, inline or pinned to the corner of its children.
+
+With children the badge wraps them in `wu-badge-host` and pins a solid corner bubble to them. With `count` it is a standalone solid count; with `isDot` a dot; otherwise an inline pill. A number above `max` renders as `max+`, isolated left to right so it never reads `+max` in right to left. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-badge`, `wu-badge-host`, `wu-dot`
+- Source: `src/components/badge.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Badge variant="success" text="Active" />
+```
+
+```tsx
+<Badge value={unread} max={99}>
+  <Button shape="square" icon="bell" aria-label="Notifications" />
+</Badge>
+```
+
+```tsx
+<Badge count value={3} />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `variant` | brand \| success \| warning \| danger \| info |  | Kit role modifier of the same name; secondary and unknown values render the neutral badge |
+| `value` | string \| number |  | Displayed content; 0 still displays; with children, null or undefined hides the corner bubble |
+| `text` | string |  | Alias of `value` for label badges; `value` wins when both are given |
+| `max` | number |  | Numeric cap; a larger numeric value renders as `max+` |
+| `solid` | boolean | `false` | Kit `solid` modifier on the inline pill |
+| `isDot` | boolean | `false` | Renders a `wu-dot` with no value; a corner dot is never hidden for lacking one |
+| `count` | boolean | `false` | Standalone solid count with no anchor element; danger when no `variant` is passed |
+| `hidden` | boolean | `false` | With children, hides the corner bubble and keeps the wrapped content; no effect without children |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Content to pin the badge to, as children; the corner bubble is danger when no `variant` is passed |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on `wu-badge-host` with children, else on the badge or dot; `className` is appended to the kit classes |
+
+## Breadcrumb
+
+Shows the path to the current page as a trail of links.
+
+Renders a `nav` labeled "Breadcrumb" around an ordered list. Each item is an object with `label` and one of `onClick` (a button) or `href` (an anchor, `#` when none is given), checked in that order. The last item is the current page and renders as plain text unless `parentsOnly` is set. The Ember item keys `route`, `model` and `models` are dropped: the kit has no router. A client component: it binds the item `onClick` handlers.
+
+- Kind: component
+- Kit classes: `wu-breadcrumb`, `wu-breadcrumb-list`, `wu-breadcrumb-item`, `wu-breadcrumb-link`
+- Source: `src/components/breadcrumb.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Breadcrumb items={[{ label: 'Properties', href: '/properties' }, { label: 'Marina' }]} />
+```
+
+```tsx
+<Breadcrumb items={crumbs} compact parentsOnly />
+```
+
+```tsx
+<Breadcrumb items={crumbs} separator="slash" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `items` | array | `[]` | Objects with `label` and one of `onClick` or `href` |
+| `parentsOnly` | boolean | `false` | Every item is a parent link and none is marked current; use in a page header whose title names the current page |
+| `compact` | boolean | `false` | Kit `sm` modifier: smaller type |
+| `separator` | slash |  | Kit `slash` modifier: a slash instead of the chevron; other values keep the chevron |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-breadcrumb` nav element; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-current` | `page` on the text of the last item, unless `parentsOnly` is set |
+
+## BtnGroup
+
+Lays out a run of buttons, either joined into one bar or spaced in a row.
+
+With `attached` the kit `wu-btn-group` joins the buttons with shared borders; pass `active` on the selected `Button` for a toggle bar. Without it the buttons sit in a spaced inline row from core utilities (`flex inline x-center gap-2`). A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-btn-group`
+- Source: `src/components/btn-group.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<BtnGroup>
+  <Button text="Left" />
+  <Button text="Right" />
+</BtnGroup>
+```
+
+```tsx
+<BtnGroup attached>
+  <Button text="Day" />
+  <Button active text="Week" />
+  <Button text="Month" />
+</BtnGroup>
+```
+
+```tsx
+<BtnGroup attached>
+  <Button shape="square" icon="caret-left" aria-label="Previous" />
+  <Button shape="square" icon="caret-right" aria-label="Next" />
+</BtnGroup>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `attached` | boolean | `false` | Kit `wu-btn-group`: one bar with shared borders; omit for a spaced row |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | The `Button` items, as children |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the group element; `className` is appended to the classes |
+
+## Button
+
+Triggers an action, submits a form, or links to a page.
+
+Renders a native `button`, or an `a` with `href`; both share the same inner layout. Loading puts the kit spinner in the icon slot and implies disabled. A client component: it owns the click guard for disabled and loading.
+
+- Kind: component
+- Kit classes: `wu-btn`, `wu-spinner`
+- Source: `src/components/button.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Button variant="brand" text="Save" />
+```
+
+```tsx
+<Button variant="danger" subtle icon="trash" text="Delete" />
+```
+
+```tsx
+<Button shape="square" icon="plus" aria-label="Add" />
+```
+
+```tsx
+<Button href="/contacts/7" text="Open contact" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `variant` | brand \| danger \| secondary \| subtle \| ghost \| link |  | Kit modifier: ghost renders `quiet`, secondary and subtle render `subtle`; success, warning, info and unknown values render the default look |
+| `subtle` | boolean | `false` | Adds the kit `subtle` modifier: with brand or danger a tinted fill and border |
+| `size` | xs \| sm \| md \| lg \| xl | `md` | Control height; xs renders `sm`, xl renders `lg`, md adds no modifier |
+| `shape` | square \| circle |  | Icon only: square renders `icon`, circle renders `icon round`; the label is dropped, so pass `aria-label` |
+| `block` | boolean | `false` | Full width through the core `w-full` utility |
+| `active` | boolean |  | Sets `aria-pressed` for toggles, button mode only; not passed means no `aria-pressed` |
+| `loading` | boolean | `false` | Shows `wu-spinner sm` in the icon slot, sets `aria-busy` and disables the control |
+| `disabled` | boolean | `false` | Sets `disabled` on a button, `aria-disabled` and `tabIndex={-1}` on a link, and blocks `onClick` and link navigation |
+| `icon` | string |  | Lowercase kebab case reads as a Phosphor icon name; any other string renders as a literal glyph; a node is the icon block |
+| `iconPosition` | start \| end | `start` | Side of the label the icon renders on; ignored while loading |
+| `text` | string |  | Label when no children are given |
+| `type` | button \| submit \| reset | `button` | Native button type; pass `submit` inside a form |
+| `href` | string |  | Renders an `a` instead of a button |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onClick` | `(event)` | Called on click unless disabled or loading; in href mode the link still navigates |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Label content as children; wins over `text` |
+| `icon` | A node passed as `icon` replaces the built-in icon; the loading spinner still takes its place while `loading` is set |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the rendered `button` or `a`; `className` is appended to the kit classes |
+
+## Card
+
+Groups related content in a bordered surface with an optional header, body and footer.
+
+A header renders from `header`, else from `title` and `subtitle`. The body renders from `body`, else from the children; with neither there is no body. Put the kit `wu-card-link` class on the one real link to stretch it over the whole card. For label and value rows inside a card, use `InfoRow`. `compact`, `flat`, `raised`, `interactive`, `accent` and `selected` have no kit equivalent and are not props. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-card`, `wu-card-header`, `wu-card-title`, `wu-card-body`, `wu-card-footer`
+- Source: `src/components/card.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Card title="Riverside Tower" subtitle="Unit 204">
+  <p className="wu-text sm muted">Sea-facing unit, fully furnished.</p>
+</Card>
+```
+
+```tsx
+<Card
+  title="Occupancy"
+  subtitle="This month"
+  body={<p className="wu-text sm muted">Named body content.</p>}
+  footer={<Button size="sm" text="View report" />}
+/>
+```
+
+```tsx
+<Card>
+  <h3 className="wu-card-title">
+    <a className="wu-card-link" href="#card-slots">Riverside Tower</a>
+  </h3>
+</Card>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | string |  | Kit `wu-card-title` heading (`h3`) in a `wu-card-header`; a header renders when a title or subtitle is given |
+| `subtitle` | string |  | Muted line under the title, core `text-sm text-muted` |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `header` | Content of `wu-card-header`; replaces the title and subtitle header |
+| `body` | Content of `wu-card-body`; wins over the children |
+| `default` | Body content as children when no `body` is given |
+| `footer` | Content of `wu-card-footer`, usually actions |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-card` element; `className` is appended to the kit classes |
+
+## CellEmpty
+
+Shows a muted dash in a table cell that has no value.
+
+The other cell components render it for a null, undefined or empty string value. Use it in your own cells for the same look. It carries the kit `wu-table-empty` part, so a `stacked` DataTable hides the line in its cards while the table layout keeps the dash. A server component: it has no state and no effects.
+
+- Kind: component
+- Source: `src/components/cell-empty.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<CellEmpty />
+```
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `span`; `className` is appended to the core `text-muted` utility and the kit `wu-table-empty` part |
+
+## CellLink
+
+Shows a value as a brand colored link in a table cell.
+
+Renders a plain `a`. The target is `href`, else the column's `cellArgs.href`: a string, or a function called with the row, so one column definition links every row to its own page. The Ember kit's `route`, `model`, `models`, `modelPath` and `modelPaths` are dropped: React has no router in the kit, so routing libraries pass their URL through `href`. A null, undefined or empty value shows `fallback` (or `cellArgs.fallback`) as the link text, and `CellEmpty` without one. A server component: it has no state and no effects.
+
+- Kind: component
+- Source: `src/components/cell-link.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+const columns = [{ name: 'Lease', valuePath: 'title', cell: CellLink, cellArgs: { href: (row) => `/leases/${row.id}` } }];
+```
+
+```tsx
+<CellLink value="Lease 7" href="/leases/7" fallback="Untitled" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | any |  | Link text and `title` |
+| `href` | string |  | Link target; wins over `cellArgs.href` |
+| `fallback` | string |  | Link text when the value is empty; wins over `cellArgs.fallback` |
+| `row` | object |  | The row, passed to a `cellArgs.href` function |
+| `column` | object |  | The column; its `cellArgs` may hold `href` and `fallback` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `a`; `className` is appended to the core `text-brand whitespace-nowrap` utilities |
+
+## CellMuted
+
+Shows a secondary value as muted text in a table cell, with the full text as its title.
+
+Set it as a column's `cell` in `DataTable`, or render it yourself. A null, undefined or empty string value renders `CellEmpty`. A server component: it has no state and no effects.
+
+- Kind: component
+- Source: `src/components/cell-muted.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+const columns = [{ name: 'Note', valuePath: 'note', cell: CellMuted }];
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | any |  | The cell value, printed as text and repeated in `title` |
+| `row` | object |  | The row, passed by DataTable; unused |
+| `column` | object |  | The column, passed by DataTable; unused |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `span`; `className` is appended to the core `text-muted` utility |
+
+## CellNumber
+
+Shows a whole number in a table cell, grouped for the locale.
+
+Formats with `Intl.NumberFormat` and no fraction digits. The locale is `locale`, else the column's `cellArgs.locale`, else the browser language. Zero is a value; an empty value or one that is not a finite number renders `CellEmpty`. Pair it with `numeric: true` on the column for end alignment. A server component: it has no state and no effects.
+
+- Kind: component
+- Source: `src/components/cell-number.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+const columns = [{ name: 'Units', valuePath: 'units', numeric: true, cell: CellNumber }];
+```
+
+```tsx
+<CellNumber value={1234} locale="en-US" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | number \| string |  | The number, or a numeric string |
+| `locale` | string |  | BCP 47 locale for grouping; wins over `cellArgs.locale` |
+| `row` | object |  | The row, passed by DataTable; unused |
+| `column` | object |  | The column; its `cellArgs.locale` sets the locale |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `span`; `className` is appended to the core `text-regular` utility |
+
+## CellPerson
+
+Shows a person in a table cell: an extra small avatar with initials, then the name on one line.
+
+The name is `name`, else the cell value, trimmed. Without `initials` the first letters of the first two words are used. An empty name renders `CellEmpty`. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-avatar`
+- Source: `src/components/cell-person.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+const columns = [{ name: 'Owner', valuePath: 'ownerName', cell: CellPerson }];
+```
+
+```tsx
+<CellPerson name="Ada Lovelace" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | string |  | Person name; wins over `value` |
+| `value` | string |  | The cell value, used as the name when `name` is not passed |
+| `initials` | string |  | Avatar text; defaults to the first letters of the first two words of the name |
+| `row` | object |  | The row, passed by DataTable; unused |
+| `column` | object |  | The column, passed by DataTable; unused |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the outer `span`; `className` is appended to its core utilities |
+
+## CellTag
+
+Shows a value as a kit tag in a table cell, cut with an ellipsis when it does not fit.
+
+The text is `label`, else the cell value; the variant is `variant`, else the column's `cellArgs.variant`, checked by `Tag` (unknown words render the default tag). An empty text renders `CellEmpty`. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-tag`
+- Source: `src/components/cell-tag.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+const columns = [{ name: 'Status', valuePath: 'status', cell: CellTag, cellArgs: { variant: 'success' } }];
+```
+
+```tsx
+<CellTag label="Active" variant="success" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | string |  | Tag text; wins over `value` |
+| `value` | string |  | The cell value, used as the text when `label` is not passed |
+| `variant` | brand \| secondary \| success \| warning \| danger \| info |  | Tag color; wins over `cellArgs.variant` |
+| `row` | object |  | The row, passed by DataTable; unused |
+| `column` | object |  | The column; its `cellArgs.variant` sets the color |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-tag` span; `className` is appended to its classes |
+
+## CellText
+
+Shows a value as regular text in a table cell, with the full text as its title.
+
+Set it as a column's `cell` in `DataTable`, or render it yourself. A null, undefined or empty string value renders `CellEmpty`; zero and false are values. A server component: it has no state and no effects.
+
+- Kind: component
+- Source: `src/components/cell-text.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+const columns = [{ name: 'Email', valuePath: 'email', cell: CellText }];
+```
+
+```tsx
+<CellText value="ada@example.com" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | any |  | The cell value, printed as text and repeated in `title` |
+| `row` | object |  | The row, passed by DataTable; unused |
+| `column` | object |  | The column, passed by DataTable; unused |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `span`; `className` is appended to the core `text-regular` utility |
+
+## Checkbox
+
+Toggles one boolean option with a native checkbox inside its label.
+
+Controlled: `checked` sets the state and `onChange` reports the new value; update it there. Without `checked` the checkbox keeps its own state. `indeterminate` is written to the DOM property on mount and whenever it changes. Inside a `Field` the field wires the label link, status and description; outside one, pass `status` and `describedBy` directly. A client component: it owns the change handler and the indeterminate property.
+
+- Kind: component
+- Kit classes: `wu-checkbox`, `wu-checkbox-input`, `wu-checkbox-label`
+- Source: `src/components/checkbox.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Checkbox checked={includeArchived} label="Include archived units" onChange={setIncludeArchived} />
+```
+
+```tsx
+<Checkbox indeterminate label="Some selected" />
+```
+
+```tsx
+<div className="wu-check-group">
+  <Checkbox size="sm" checked label="Small" onChange={setSmall} />
+  <Checkbox disabled label="Disabled unchecked" />
+</div>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `checked` | boolean |  | Checked state; controlled |
+| `label` | string |  | Visible label inside the label element, kit `wu-checkbox-label` |
+| `value` | string |  | Native `value` attribute |
+| `disabled` | boolean | `false` | Native `disabled` attribute; the kit dims the control and label |
+| `indeterminate` | boolean | `false` | Sets the DOM `indeterminate` property; the kit draws a dash |
+| `size` | xs \| sm \| md \| lg \| xl | `md` | Kit `sm` or `lg`; xs renders `sm`, xl renders `lg`, md adds no modifier |
+| `required` | boolean | `false` | Sets `aria-required="true"` on the input |
+| `status` | error \| warning \| success |  | Written as `data-wu-status` on the input; error also sets `aria-invalid`; wins over `invalid` and `valid` |
+| `invalid` | boolean | `false` | Alias for `status="error"` |
+| `valid` | boolean | `false` | Alias for `status="success"` |
+| `describedBy` | string |  | `aria-describedby` on the input, for a message outside a Field |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onChange` | `(checked, event)` | Change event, with the new checked boolean first |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-checkbox` label element, not on the input; `aria-label` and `aria-labelledby` go to the input; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-invalid` | `true` on the input while the status is error |
+| `data-wu-status` | The resolved status on the input |
+| `aria-required` | `true` on the input while `required` is set |
+
+## ConfirmModal
+
+Asks the user to confirm or cancel one action in a native modal `dialog`.
+
+Renders only while `open` is true, as a modal `dialog` with `role="alertdialog"`, labeled by the title and described by the message. While `isConfirming` is set the confirm button shows a spinner, both buttons disable, and Escape, a click outside and cancel are all ignored, so a pending request never resolves against a closed dialog. The dialog holds its own `wu-layer`, so menus and tooltips opened inside it stay interactive. For a promise based flow without markup, use `useDialogs` through `DialogHost`.
+
+- Kind: component
+- Kit classes: `wu-modal`, `wu-confirm-modal`, `wu-confirm-modal-title`, `wu-confirm-modal-subject`, `wu-confirm-modal-message`, `wu-confirm-modal-actions`
+- Source: `src/components/confirm-modal.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<ConfirmModal
+  open={confirmOpen}
+  title="Publish listing?"
+  message="Unit 1204 will become visible on all connected portals."
+  confirmText="Publish"
+  onClose={close}
+  onConfirm={publish}
+/>
+```
+
+```tsx
+<ConfirmModal
+  open={deleteOpen}
+  title="Delete vendor"
+  message="This cannot be undone."
+  confirmText="Delete"
+  confirmVariant="danger"
+  isConfirming={deleting}
+  confirmingText="Deleting..."
+  onClose={close}
+  onConfirm={remove}
+/>
+```
+
+```tsx
+<ConfirmModal open={alertOpen} title="Export ready" confirmText="OK" showCancel={false} onClose={close} onConfirm={close} />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `open` | boolean | `false` | Renders the dialog while true |
+| `title` | string |  | Dialog title in `wu-confirm-modal-title` (`h2`); also the accessible name |
+| `subtitle` | string |  | Subject line under the title, naming the object the action applies to |
+| `message` | string |  | Muted body text; also the accessible description; children render after it |
+| `confirmText` | string | `Confirm` | Confirm button label |
+| `cancelText` | string | `I changed my mind` | Cancel button label |
+| `confirmingText` | string |  | Confirm label while `isConfirming`; defaults to `confirmText` |
+| `confirmVariant` | string | `brand` | `Button` variant of the confirm button; `danger` also adds the kit `danger` modifier to the dialog |
+| `showCancel` | boolean | `true` | Set false for an alert with a single button |
+| `isConfirming` | boolean | `false` | Pending state: spinner on confirm, both buttons disabled, every dismiss path blocked |
+| `closeOnBackdrop` | boolean | `true` | Set false to ignore clicks outside the dialog |
+| `closeOnEsc` | boolean | `true` | Set false to ignore Escape |
+| `animated` | boolean | `true` | Kit `animated` modifier: fade and scale in when the user allows motion |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onConfirm` | `()` | Confirm pressed; ignored while confirming |
+| `onClose` | `()` | Cancel, a click outside or Escape; ignored while confirming |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Extra body content after the message, as children |
+| `actions` | Replaces the cancel and confirm buttons inside `wu-confirm-modal-actions` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `dialog` element; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-labelledby` | Points at the title while `title` is set |
+| `aria-describedby` | Points at the message while `message` is set |
+
+## DataTable
+
+Shows rows of records in columns, with optional sorting, selection, pinning, reordering, resizing, tree rows and cell editing.
+
+Built on TanStack Table, which holds the sort, order, pin, size, visibility and expand state; the component renders the kit `wu-table` inside a `wu-table-scroll` region, and drag gestures come from dnd-kit. Needs a `WovenProvider` (layout storage and the editor menus). Every row needs a unique `id`: selection, editing and the row test hook match by id, not by identity. Columns are objects with `name`, `valuePath` (dotted paths work), `width`, `minWidth`, `isFixed` (`left` or `right`, the reading start and end, only with `pinColumns`; several per side work), `isSortable`, `isResizable`, `numeric` (kit `wu-table-num` on header and cells), `editable` (`text`, `number`, `select` or `search`), `options` for a select editor, `onSearch` and `labelKey` for a search editor, `cell` (a component rendered with `value`, `row` and `column` in place of `children`) and `stackedLabel` (`false` hides the kit `wu-table-label` that `stacked` rows show). Keep `columns` and `rows` stable between renders, as with any TanStack table.
+
+Every column without `isResizable: false` has a resize handle, a focusable separator: drag it, or press the arrow keys (the reading end grows it). With `reorderable` each unpinned header gets a grab button: drag it onto another header, or press the arrow keys to move the column one place. With `onRowReorder` on an unsorted table that is not a tree, each row gets a grab button the same way (arrow up and down). `showOptions` adds the column picker: a subtle "Table options" button opening a `Popover` titled "Columns", with one `Checkbox` per unpinned column and a "Reset columns" item when `tableId` is set. Editing opens on double click; Enter, Tab or blur commit text and number editors, a pick commits select and search editors, Escape cancels, and Tab walks to the next editable cell in display order. Right to left renders the columns in reading order under `dir="rtl"`, with pins and resizing mirrored. The shell, state and part classes (`data-table-shell`, `data-table`, `data-table--tree`, `data-table--row-click`, `data-table--sticky-header`, `data-table--stacked`, `data-table__*`, `data-table-options`) come from the package styles (`styles/data-table.scss`), not the kit.
+
+Differences from the Ember kit: the default block is `children`, a function receiving the cell; a column without `cell` and without `children` shows its text value; the column order under right to left is the reading order, not a mirrored array; the select column never shows in the picker and never moves; `onRowReorder` is new.
+
+- Kind: component
+- Kit classes: `wu-table`, `wu-table-scroll`, `wu-table-sort`, `wu-table-num`, `wu-table-select`, `wu-table-expand`, `wu-table-label`
+- Source: `src/components/data-table.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<DataTable columns={columns} rows={rows}>
+  {(cell) => (cell.key === 'role' ? <Badge variant="info" text={String(cell.value)} /> : String(cell.value ?? ''))}
+</DataTable>
+```
+
+```tsx
+<DataTable columns={pinnedColumns} rows={rows} pinColumns sortable reorderable showOptions tableId="contacts" />
+```
+
+```tsx
+<DataTable columns={columns} rows={rows} selection={selection} onSelect={setSelection} />
+```
+
+```tsx
+<DataTable columns={editableColumns} rows={rows} onCellEdit={saveCell} />
+```
+
+```tsx
+<DataTable columns={columns} rows={rows} stacked />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `columns` | array | `[]` | Column definitions, shape above |
+| `rows` | array | `[]` | Row objects, each with a unique `id`; a `children` array nests rows when `tree` is set |
+| `pinColumns` | boolean | `false` | Honors `isFixed` on columns, and pins the checkbox column at the start; without it every column scrolls |
+| `reorderable` | boolean | `false` | Grab buttons on unpinned headers: drag, or arrow keys, to reorder; pinned columns never move |
+| `sortable` | boolean | `false` | Header sort buttons sort the loaded rows; cycle ascending, descending, cleared; Shift adds a column |
+| `showOptions` | boolean | `false` | Renders the column picker to hide or show unpinned columns, and Reset when `tableId` is set |
+| `optionsTarget` | Element \| string |  | Element, or id of an element, that hosts the column picker instead of the table toolbar; a missing element falls back to the toolbar |
+| `optionsSize` | xs \| sm \| md \| lg \| xl | `md` | Size of the column picker button |
+| `tableId` | string |  | Saves order, hidden columns and widths under `table-{id}` through `useWovenStorage`; unknown keys are dropped and new columns placed on restore |
+| `selection` | array | `[]` | Selected rows, matched by `id` |
+| `selectOnRowClick` | boolean | `false` | Clicking a row toggles it; only with `onSelect`, and off while the table is editable |
+| `tree` | boolean | `false` | Rows with a `children` array nest under a `wu-table-expand` toggle; a row with `isCollapsed: true` starts closed |
+| `dir` | ltr \| rtl |  | Per table direction, set on the shell; unknown values inherit the page direction |
+| `hoverable` | boolean | `true` | Kit `hover` modifier on the table; pass false to opt out |
+| `stickyHeader` | boolean | `false` | Kit `sticky-header` modifier: the header sticks inside a scroller bounded by `--wu-table--MaxHeight` |
+| `stacked` | boolean | `false` | Kit `stacked` modifier: below the `sm` breakpoint each row is a card, with the first column as its title and each dispatched cell labeled by its column name |
+| `label` | string |  | Names the scroll region (`role="region"`, `tabIndex={0}`), so keyboard users can focus and scroll a wide table |
+| `getRowClass` | function \| string |  | Class for each body row: a function is called with the row, a string applies to every row |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onSelect` | `(rows)` | Next selection after a checkbox or row toggle; passing it adds the checkbox column with a tri-state header |
+| `onRowClick` | `(row, event)` | Row clicked outside any control; selection wins when `selectOnRowClick` is active |
+| `onSort` | `(sorts)` | Sort changed; `sorts` is `[{ valuePath, isAscending }]`, or `[]` when cleared; the rows are sorted in the table either way |
+| `onCellEdit` | `(row, key, value)` | A cell commit; passing it enables the editors; an unchanged text or number value is not reported, a select or search pick always is |
+| `onRowReorder` | `(rows)` | The top level rows in their new order after a row drag or move; the table never reorders `rows` itself |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | `children`: a function returning the content of cells whose column has no `cell`; it receives `{ key, value, row, depth, hasChildren, isCollapsed }` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `data-table-shell` root; `className` is appended to its class |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-sort` | `ascending` or `descending` on the sorted header cell |
+| `data-wu-child` | `true` on nested rows in a tree |
+| `data-wu-editable` | `true` on the cell content of columns with an editor |
+| `data-wu-pin` | `start` or `end` on pinned header and body cells; `data-wu-pin-edge` marks the cell next to the scrolling columns |
+| `data-wu-drop` | `before` or `after` on the header cell or row a drag would drop next to |
+
+## DescList
+
+Shows term and description pairs in a native description list.
+
+Each item renders as a `div` holding one `dt` and one `dd`. The kit layout modifiers without a prop go through `className`: `divided` (lines between pairs), `bordered` (table look) and `columns` (several pairs per row). `compact` has no kit equivalent and is not a prop. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-desc-list`
+- Source: `src/components/desc-list.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<DescList items={leaseDescItems} />
+```
+
+```tsx
+<DescList items={leaseDescItems} horizontal className="bordered" />
+```
+
+```tsx
+<DescList horizontal className="divided">
+  <div>
+    <dt>Status</dt>
+    <dd><Tag variant="success" text="Active" /></dd>
+  </div>
+</DescList>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `items` | array | `[]` | Objects with `term` and `description`; ignored when children are given |
+| `horizontal` | boolean | `false` | Kit `horizontal` modifier: terms in a column beside their descriptions |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Custom `div` elements with `dt` and `dd` children; replaces `items` rendering |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-desc-list` element; `className` is appended to the kit classes |
+
+## DetailPage
+
+Lays out a record page: a page header with parent crumbs, title, meta and actions, then the body.
+
+Composes `PageHeader` with a compact, parents only `Breadcrumb`, never a back button; the title is the page's `h1`. The column of header and body uses core utilities (`flex col gap-6`). The Ember crumb keys `route`, `model` and `models` are dropped: the kit has no router. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-page-header`, `wu-breadcrumb`
+- Source: `src/components/detail-page.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<DetailPage
+  crumbs={[{ label: 'Leases', href: '/leases' }]}
+  title="Unit 101, Sample Tower"
+  subtitle="Lease L-1001"
+  meta={<Tag variant="success" text="Active" />}
+  actions={<Button variant="brand" text="Renew" />}
+  body={<Card title="Summary">...</Card>}
+/>
+```
+
+```tsx
+<DetailPage crumbs={[{ label: 'Contacts', href: '/contacts' }]} title={contact.name} titleFallback="Unnamed contact" body={details} />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `crumbs` | array |  | Breadcrumb items for the parent pages, as `Breadcrumb` `items`; every crumb is a link |
+| `title` | string |  | Page title in the header `h1` |
+| `titleFallback` | string |  | Title used when `title` is empty, so a record without a name still gets an `h1` |
+| `subtitle` | string |  | Line under the title |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `meta` | Tags and status beside the title |
+| `actions` | Record actions at the end of the header |
+| `body` | Page content under the header, usually cards |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the outer column element; `className` is appended to its classes |
+
+## DialogHost
+
+Renders the confirm and alert dialogs opened through `useDialogs`.
+
+`WovenProvider` mounts it after the app content; mount it yourself only with `hosts={false}`. While `current` is set it renders one `ConfirmModal` from the dialog options and wires its close and confirm to the service; with no open dialog it renders nothing. One dialog at a time: a second `confirm()` while one is open rejects. It takes no props.
+
+- Kind: component
+- Kit classes: `wu-modal`
+- Source: `src/components/dialog-host.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<WovenProvider hosts={false}>
+  <App />
+  <ToastRegion />
+  <LayerHost />
+  <TooltipHost />
+  <DialogHost />
+</WovenProvider>
+```
+
+```tsx
+const confirmed = await dialogs.confirm({
+  title: 'Delete contact',
+  message: 'This cannot be undone.',
+  confirmText: 'Delete',
+  confirmVariant: 'danger',
+});
+```
+
+## Divider
+
+Separates content with a horizontal or vertical rule, optionally with a centered label.
+
+Without a label or children it renders an `hr`. With `label` or children it renders a `div` holding the label in a `span` between two lines; the label always sits centered. The markup keeps no whitespace inside the element, because the kit keys on `:empty`. `labelPosition` has no kit equivalent and is not a prop. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-divider`
+- Source: `src/components/divider.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Divider />
+```
+
+```tsx
+<Divider label="OR" dashed />
+```
+
+```tsx
+<Divider><Icon icon="clock" /> Earlier today</Divider>
+```
+
+```tsx
+<span className="wu-text sm">Start</span>
+<Divider vertical />
+<span className="wu-text sm">End</span>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | string |  | Centered text between two lines when no children are given; renders a `div` instead of an `hr` |
+| `dashed` | boolean | `false` | Kit `dashed` modifier, also on the lines beside a label |
+| `vertical` | boolean | `false` | Sets `aria-orientation="vertical"` on the `hr`; the kit stretches it to the row height. Ignored on a labeled divider |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Label content as children; wins over `label` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `hr`, or on the labeled `div`; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-orientation` | `vertical` on the `hr` while `vertical` is set |
+
+## Dot
+
+Marks a status with a small colored dot.
+
+Renders an empty `span` with no role. The kit draws a distinct shape per role, so color is not the only signal; still pair the dot with visible text and pass `aria-hidden`. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-dot`
+- Source: `src/components/dot.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Dot variant="success" aria-hidden /> Online
+```
+
+```tsx
+<Dot variant="danger" pulse />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `variant` | brand \| success \| warning \| danger \| info |  | Kit role modifier of the same name; secondary and unknown values render the neutral dot |
+| `pulse` | boolean | `false` | Kit `animated` modifier: a fading ring for live status, only when the user allows motion |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `span`; `className` is appended to the kit classes |
+
+## Drawer
+
+Slides a modal panel in from an edge of the screen for filters, edit forms and previews.
+
+Renders a native `dialog` opened with `showModal()`, so focus is trapped, the page behind is inert and body scroll is locked. The caller owns the open state: the close button, the backdrop and Escape call `onClose`, and the caller sets `open` to false. The drawer stays mounted through its leave transition, then calls `onClosed`. Menus and tooltips opened inside it render into its own `wu-layer` element (a kit class from `styles/layer.scss`), since content outside a modal dialog is inert.
+
+- Kind: component
+- Kit classes: `wu-drawer`, `wu-drawer-header`, `wu-drawer-title`, `wu-drawer-close`, `wu-drawer-body`, `wu-drawer-footer`
+- Source: `src/components/drawer.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Drawer open={open} title="Unit filters" placement="start" onClose={close}>...</Drawer>
+```
+
+```tsx
+<Drawer
+  open={drawerOpen}
+  title="Unit filters"
+  size="md"
+  onClose={close}
+  onClosed={afterClosed}
+  body={<Field label="Area">...</Field>}
+  footer={<Button text="Close" onClick={close} />}
+/>
+```
+
+```tsx
+<Drawer
+  open={open}
+  onClose={close}
+  header={(titleId) => (
+    <h2 id={titleId} className="wu-drawer-title">Custom header</h2>
+  )}
+  body="..."
+/>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `open` | boolean | `false` | Open flag; the drawer stays mounted through its leave transition after this turns false |
+| `title` | string |  | Header title (`h2`) and the accessible name of the dialog; also renders the close button |
+| `placement` | start \| end \| bottom \| top | `end` | Edge the drawer docks to: start adds kit `inline-start`, bottom adds kit `bottom`, top renders bottom, end and unknown values add no modifier. Logical, so start is the right edge under `dir="rtl"` |
+| `size` | sm \| md \| lg | `lg` | Side drawer width: kit `sm`, no modifier for md, kit `lg`; omitted or unknown renders lg |
+| `animated` | boolean | `true` | Kit `animated` modifier: slides in and out when the user allows motion; false opens without motion |
+| `closeOnBackdrop` | boolean | `true` | Set false to ignore clicks outside the drawer |
+| `closeOnEsc` | boolean | `true` | Set false to ignore Escape |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onClose` | `()` | Close requested by the close button, the backdrop or Escape; the caller sets `open` to false |
+| `onClosed` | `()` | After the leave transition has finished, or on unmount while still mounted; reset form state here so it does not flash during the slide out |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `header` | Content of `wu-drawer-header`; replaces the title and close button. A function receives the title id for `aria-labelledby` |
+| `body` | Body content in `wu-drawer-body`; wins over children |
+| `default` | Body content as children when no `body` is given |
+| `footer` | Action row in `wu-drawer-footer` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `dialog`; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-labelledby` | The title id on the `dialog` while `header` or `title` is given |
+
+## Dropdown
+
+Picks one value from a list, or opens an action menu from a custom trigger.
+
+Three modes. By default a `button.wu-select` trigger opens a listbox; past `searchThreshold` options a search input appears at the top of it. With `filterable` the trigger is a combobox `Input` that filters as you type, and with `remote` the options come from `onSearch`. With a `trigger` block the menu is a kit `wu-dropdown` with `role="menu"`, filled from `options` or from a `menu` block.
+
+The root is a `div.wu-dropdown-wrap` (a React kit class from `styles/dropdown.scss`). The menu mounts only while open, portaled into the nearest `wu-layer` (inside an open dialog, that dialog's layer), so no ancestor clips it; it is anchored to the root and closes when the root scrolls out of view. Escape closes the menu before a surrounding dialog sees it, and a click outside closes it. Arrow keys move the highlight and skip disabled options; ArrowUp with nothing highlighted lands on the last option. Enter picks, Tab closes. After a pick focus returns to the trigger, or stays on the filter input, where a click opens the menu again. Without `value` the component keeps the last pick itself.
+
+- Kind: component
+- Kit classes: `wu-select`, `wu-dropdown`, `wu-autocomplete`, `wu-autocomplete-list`, `wu-autocomplete-empty`
+- Source: `src/components/dropdown.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Dropdown options={areaOptions} value={area} placeholder="Select an area" onSelect={setArea} />
+```
+
+```tsx
+<Dropdown
+  options={rowActions}
+  onSelect={runAction}
+  searchable={false}
+  trigger={(toggle, isOpen) => (
+    <Button icon="dots-three" shape="square" onClick={toggle} aria-label="Row actions" aria-expanded={isOpen ? 'true' : 'false'} />
+  )}
+/>
+```
+
+```tsx
+<Dropdown
+  filterable
+  remote
+  minChars={2}
+  value={remoteValue}
+  selectedLabel={remoteLabel}
+  placeholder="Search areas"
+  onSearch={searchAreas}
+  onSelect={selectRemote}
+  onClear={clearRemote}
+/>
+```
+
+```tsx
+<Dropdown filterable allowCreate options={types} onCreate={createType} onSelect={selectType} />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `options` | array | `[]` | Strings, or objects with `value`, `label`, `group`, `icon`, `danger`, `disabled`, `separator`; ignored when `remote`. Grouped options are kept together; separators show only in a flat, unfiltered list |
+| `value` | any |  | Controlled selected value; omit for uncontrolled mode |
+| `selectedLabel` | string |  | Label for a value not present in the options (remote picks); with `searchOnOpen` that pick is pinned on top of the first page |
+| `placeholder` | string | `Select...` | Trigger label while nothing is selected; with `filterable` the input placeholder, which defaults to `Search...` |
+| `ariaLabel` | string |  | `aria-label` of the trigger button or the filter input |
+| `placement` | up \| end |  | Menu position: below and start-aligned by default, end-aligned with end, above the trigger with up; other values render the default |
+| `align` | start \| center \| end |  | `data-wu-align` on the root for trigger text alignment; any of the three also makes the menu at least as wide as the trigger |
+| `optionsAlign` | start \| center \| end |  | `data-wu-options-align` on the menu: text alignment inside it, independent of the trigger |
+| `size` | xs \| sm \| lg \| xl |  | Kit `sm` or `lg` on the `wu-select` trigger, or forwarded to the filter input; xs renders sm and xl renders lg |
+| `disabled` | boolean | `false` | Disables the trigger or the filter input; the menu does not open |
+| `status` | error \| warning \| success |  | Written on the trigger or the filter input; error sets `aria-invalid`, the only state the kit styles. Wins over `invalid` and `valid` |
+| `invalid` | boolean | `false` | Alias for `status="error"` |
+| `valid` | boolean | `false` | Alias for `status="success"` |
+| `searchable` | boolean | `true` | Set false to suppress the in-menu search |
+| `searchThreshold` | number | `8` | Option count above which the in-menu search renders |
+| `searchPlaceholder` | string | `Search...` | Placeholder of the in-menu search |
+| `filter` | function |  | `(options, term)` returning the matching options; replaces the built-in label and group match for local options |
+| `filterable` | boolean | `false` | Replaces the trigger button with a combobox input that filters the options; no in-menu search |
+| `remote` | boolean | `false` | Options come from `onSearch` instead of `options`; use with `filterable` |
+| `minChars` | number | `1` | Characters required before a remote search or a create row; the create row always needs a typed term |
+| `searchDebounce` | number | `250` | Milliseconds between the last keystroke and `onSearch` |
+| `searchOnOpen` | boolean | `false` | With `remote`: calls `onSearch` with an empty term when the menu opens, once per instance, so a first page shows before typing |
+| `allowCreate` | boolean | `false` | Offers an `Add` row for a typed term that matches no option label |
+| `promptText` | string | `Type to search` | Empty-menu text before a remote search |
+| `emptyText` | string | `No results found` | Empty-menu text when nothing matches |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onSelect` | `(value, option)` | An option was picked: `option` is the normalized option, its `item` the original entry. After a create, the resolved object |
+| `onSearch` | `(term) => Promise<array>` | Remote search; resolve an array of options. Stale results and rejections are discarded |
+| `onCreate` | `(term) => Promise<option>` | Create row chosen; resolve an object with `value` (or `id`) and `label` to select it, or null to close without selecting |
+| `onClear` | `()` | Filter input cleared, or a remote pick erased by emptying the input |
+| `onOpen` | `()` | The menu opened from the trigger; not called when focus opens a filterable input |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `trigger` | Custom trigger: a function receiving `(toggle, isOpen)`, or a node. Switches the menu to a kit `wu-dropdown` with `role="menu"` |
+| `menu` | With a `trigger` block: your own items in place of `options`, a function receiving `close`, or a node. Give each item `role="menuitem"` (or `menuitemradio`) and `wu-dropdown-item`; arrows move focus between them and a click on one closes the menu after its own handlers |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-dropdown-wrap` root; `className` is appended to its classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-expanded` | On the trigger or the filter input while the menu is open |
+| `aria-invalid` | `true` on the trigger button while the status is error |
+| `data-wu-status` | The resolved status on the trigger button |
+| `data-placeholder` | `true` on `wu-dropdown-value` while nothing is selected |
+| `aria-selected` | `true` on the highlighted listbox option |
+| `aria-checked` | `true` on the selected listbox option, which also shows `wu-dropdown-check` |
+| `data-wu-menu-block` | `true` on the menu while a `menu` block renders it |
+
+## EmptyState
+
+Fills an empty list, table or panel with an icon, a title, a short explanation and actions.
+
+The icon slot is `aria-hidden`; the title and description render as paragraphs only when given. The kit has sm only (lg renders the default) and no fill modifier; `bordered` maps to dashed. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-empty-state`
+- Source: `src/components/empty-state.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<EmptyState icon="🏢" title="No properties yet" description="Add your first property to start tracking units." />
+```
+
+```tsx
+<EmptyState icon="🏢" title="No properties yet" actions={<Button variant="brand" size="sm" text="Add Property" />} />
+```
+
+```tsx
+<EmptyState title="Nothing to review" description="Documents you upload will appear here." icon={<Icon icon="tray" />} />
+```
+
+```tsx
+<EmptyState icon="🔍" size="sm" bordered title="No results" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `icon` | string |  | Glyph in the `wu-empty-state-icon` slot; a node is the icon block |
+| `title` | string |  | `wu-empty-state-title` paragraph |
+| `description` | string |  | `wu-empty-state-text` paragraph |
+| `size` | sm \| xs |  | Kit `sm`, the compact size; xs renders sm, other values render the default |
+| `bordered` | boolean | `false` | Kit `dashed` modifier: dashed border and radius |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `icon` | A node passed as `icon` is custom icon content in the `aria-hidden` icon slot |
+| `actions` | Buttons in the `wu-empty-state-actions` row |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-empty-state` element; `className` is appended to the kit classes |
+
+## FieldGroup
+
+Groups related controls, usually checkboxes or radios, under one legend with one message.
+
+Renders a `fieldset` with a `legend`. Status reaches every child the way `Field` reaches its one control: the group writes `aria-invalid` and `data-wu-field-status` onto each native `input`, `select`, `textarea` or combobox inside it, and the control styles read those attributes. A child given its own `status`, `invalid` or `valid` keeps it. The message id goes on the fieldset's `aria-describedby`, so the message is read when focus enters the group. The status is applied again after every render of the group. The message renders through `FieldMessage`. A client component: it writes the status in a layout effect.
+
+- Kind: component
+- Kit classes: `wu-field-group`, `wu-field-group-legend`, `wu-field-message`
+- Source: `src/components/field-group.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<FieldGroup label="Payment method" required status="error" hint="Choose how the tenant pays">
+  <div className="wu-check-group">
+    <Radio name="pay" value="check" label="Check" />
+    <Radio name="pay" value="transfer" label="Bank transfer" />
+  </div>
+</FieldGroup>
+```
+
+```tsx
+<FieldGroup label="Amenities" hint="Pick all that apply.">
+  <Checkbox label="Parking" checked={parking} onChange={setParking} />
+  <Checkbox label="Pool" checked={pool} onChange={setPool} />
+</FieldGroup>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | string |  | Legend text in `wu-field-group-legend` |
+| `required` | boolean | `false` | Sets `required` on each radio and `aria-required="true"` on other controls directly in the group; the kit draws the legend asterisk from it |
+| `hint` | string |  | Message for the set: helper text, or the error while `status` is error |
+| `status` | error \| warning \| success |  | Written onto every control inside and the tone of `hint`; wins over `invalid` and `valid`; unknown values render no status |
+| `invalid` | boolean | `false` | Alias for `status="error"` |
+| `valid` | boolean | `false` | Alias for `status="success"` |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | The controls, as children; a function child receives the group: `status`, `invalid`, `valid`, `hintId`, `errorId` and `describedBy` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `fieldset`; `className` is appended to the kit class |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-describedby` | The message id on the `fieldset`: the error id while the status is error, else the hint id |
+| `aria-invalid` | `true` on each control without its own status while the status is error |
+| `data-wu-field-status` | The resolved status on each control without its own status |
+
+## FieldMessage
+
+Renders the message line shared by `Field` and `FieldGroup`.
+
+Renders one `p` as a direct child of the wrapper, so the kit `reserve-space` field reserves its line, and the id of the message joins the wrapper's `aria-describedby`. `status` sets the tone: error gives the kit `error` message with `errorId`, any other status keeps `hintId`. The kit has no warning message, so warning takes `info`. Renders nothing without `hint`, and takes no attributes. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-field-message`
+- Source: `src/components/field-message.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<FieldMessage hint={hint} status={status} hintId={hintId} errorId={errorId} />
+```
+
+```tsx
+<FieldMessage hint="Saved." status="success" hintId="rent-hint" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `hint` | string |  | Message text: a hint, or the error while `status` is error |
+| `status` | error \| warning \| success |  | Tone: kit `error`, `info` for warning, `success`; unknown values leave the hint untoned |
+| `hintId` | string |  | Id of the message while the status is not error, listed by the parent in `aria-describedby` |
+| `errorId` | string |  | Id of the message while the status is error, listed by the parent in `aria-describedby` |
+
+## Field
+
+Wraps one control with its label and message, and wires them together.
+
+The control is the first native `input`, `textarea` or `select` inside, else the first combobox, listbox or button. It receives, after every render: the label link (`for` and `id` for a native control, `aria-labelledby` otherwise), `aria-invalid="true"` while the status is error, `aria-describedby` (the active message id, then ids the caller already set), `aria-required="true"` while `required` is set, and `data-wu-field-status`. A control given its own `status`, `invalid` or `valid` keeps it. The wiring finds the control in the DOM, so any control works, a plain `input` included. A client component: it writes the wiring in a layout effect.
+
+Without `label`, `placeholder` becomes a floating label inside the control that rises on focus or once there is a value, typed or set in code; the native placeholder is set to a single space. The raised state is pure CSS: `:placeholder-shown` for an input or textarea, the checked option for a select (the empty-value placeholder option counts as no value), and always raised for a custom control. Put format guidance in `hint`, since a floating label leaves no room for an example.
+
+- Kind: component
+- Kit classes: `wu-field`, `wu-field-label`, `wu-field-label-row`, `wu-field-help`, `wu-popover`, `wu-field-message`
+- Source: `src/components/field.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Field label="Email" status={errors.email ? 'error' : undefined} hint={errors.email || 'We never share it.'} required>
+  <Input type="email" value={email} onInput={setEmail} />
+</Field>
+```
+
+```tsx
+<Field placeholder="Building">
+  {(field) => <Select options={buildings} placeholder={field.placeholder} />}
+</Field>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | string |  | Static label above the control, kit `wu-field-label` |
+| `placeholder` | string |  | Without `label`: floating label text inside the control, kit `floating` |
+| `hint` | string |  | Message under the control: helper text, or the error while `status` is error. Passing the prop, even undefined, reserves the message line (kit `reserve-space`) |
+| `status` | error \| warning \| success |  | Validation status written onto the control and the tone of `hint`; error sets `aria-invalid="true"`. Wins over `invalid` and `valid`; unknown values render no status |
+| `invalid` | boolean | `false` | Alias for `status="error"` |
+| `valid` | boolean | `false` | Alias for `status="success"` |
+| `required` | boolean | `false` | Sets `aria-required="true"` on the control; the kit draws the label asterisk from it |
+| `horizontal` | boolean | `false` | Kit `horizontal` modifier: label beside the control; ignored in floating mode |
+| `tooltip` | string |  | Adds the kit `wu-field-help` button beside the label, opening this text in a native `wu-popover`; needs `label` |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | The control, as children; a function child receives the field: `status`, `invalid`, `valid`, `required`, `controlId`, `labelId`, `hintId`, `errorId`, `describedBy` and `placeholder` (a single space in floating mode, for a Select or Autocomplete) |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-field` element; `className` is appended to the kit classes |
+
+## FormActions
+
+Lines up the buttons at the end of a form.
+
+The kit aligns the row at the start by default. The kit has no space-between modifier, so `align="between"` adds the core `flex between` utilities. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-form-actions`
+- Source: `src/components/form-actions.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<FormActions align="end">
+  <Button text="Cancel" />
+  <Button variant="brand" type="submit" text="Save" />
+</FormActions>
+```
+
+```tsx
+<FormActions align="between">
+  <Button variant="ghost" text="Delete" />
+  <Button variant="brand" text="Save changes" />
+</FormActions>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `align` | end \| between |  | end adds the kit `trailing` modifier; between adds core `flex between`; other values keep the start alignment |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | The buttons, as children |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-form-actions` element; `className` is appended to the kit classes |
+
+## Icon
+
+Renders a Phosphor icon by name.
+
+Renders `<i className="ph ph-{name}">` with `role="img"` and the icon name as `aria-label`; the Phosphor icon font must be loaded by the app. Size and color are written inline. Icons whose name contains a `left` or `right` segment point along the reading direction and get the `flip-rtl` utility (from `styles/utilities.scss`), which mirrors them under `dir="rtl"`. Pass `aria-hidden` for a decorative icon next to visible text, or your own `aria-label`. A server component: it has no state and no effects.
+
+- Kind: component
+- Source: `src/components/icon.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Icon icon="arrow-right" />
+```
+
+```tsx
+<Icon icon="arrow-right" flip={false} />
+```
+
+```tsx
+<Icon icon="house" size="24px" color="var(--wu-brand)" aria-hidden />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `icon` | string |  | Phosphor icon name, rendered as `ph-{name}` and used as the default `aria-label` |
+| `size` | string | `1em` | Inline `font-size` of the glyph |
+| `color` | string | `currentColor` | Inline `color` of the glyph |
+| `flip` | boolean |  | Overrides the automatic right to left mirror; names with a `left` or `right` segment mirror when not passed |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `i`; `className` is appended to the icon classes; an `aria-label`, `aria-hidden` or `style` passed here wins |
+
+## InfoRow
+
+Shows one label and value pair on a line, for summaries inside a card or panel.
+
+The label leads and the value trails. Add the kit `total` modifier through `className` for a summary line: a strong line above, regular label text and a larger value. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-info-row`, `wu-info-row-label`, `wu-info-row-value`
+- Source: `src/components/info-row.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Card title="Lease Summary">
+  <InfoRow label="Tenant" value="Carlos Rivera" />
+  <InfoRow label="Rent" value="$8,500/mo" />
+</Card>
+```
+
+```tsx
+<InfoRow label="Lease ends">
+  <Badge variant="warning" text="42 days left" />
+</InfoRow>
+```
+
+```tsx
+<InfoRow label="Total" value="$129,600" className="total" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | string |  | Leading label, kit `wu-info-row-label` |
+| `value` | string |  | Trailing value, kit `wu-info-row-value`, when no children are given |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Value content as children, for badges or links instead of plain text; replaces `value` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-info-row` element; `className` is appended to the kit classes |
+
+## InputGroup
+
+Joins a control with text addons before or after it, such as a currency or a URL scheme.
+
+The kit input group has no sizes: size the inner control, and the addons stretch to the row. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-input-group`, `wu-input-group-text`
+- Source: `src/components/input-group.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<InputGroup prepend="https://">
+  <Input placeholder="your-domain.com" />
+</InputGroup>
+```
+
+```tsx
+<InputGroup prepend="$" append=".00">
+  <Input size="sm" value={rent} onInput={setRent} />
+</InputGroup>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `prepend` | string |  | `wu-input-group-text` addon before the control |
+| `append` | string |  | `wu-input-group-text` addon after the control |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | The control, usually an `Input`, as children |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-input-group` element; `className` is appended to the kit class |
+
+## Input
+
+Single-line text input, with optional prefix, suffix and clear button.
+
+Controlled: pass `value` and update it from `onInput`; without `value` the input keeps its own text. With `prefixIcon`, `suffixIcon` or `clearable` the input sits inside a `wu-input-affix` wrapper, which then carries the size; otherwise the size goes on the input. The one `input` element is the same in both layouts, so rest props always reach the input, never the wrapper. The types `tel`, `number`, `email` and `url` are pinned to `dir="ltr"` so they read correctly on a right to left page. A client component: it owns the input, change and clear handlers.
+
+`inputmode` picks the on-screen keyboard: phones use `type="tel"` with `inputmode="tel"`; codes, OTPs, check and postal numbers use `type="text"` with `inputmode="numeric"` (and `pattern="[0-9]*"`); money and quantities keep `type="number"`.
+
+- Kind: component
+- Kit classes: `wu-input`, `wu-input-affix`, `wu-input-prefix`, `wu-input-suffix`, `wu-input-clear`
+- Source: `src/components/input.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Input value={name} placeholder="Property name" onInput={setName} />
+```
+
+```tsx
+<Input value={query} prefixIcon="⌕" clearable onInput={setQuery} />
+```
+
+```tsx
+<Input type="tel" inputmode="tel" value={phone} onInput={setPhone} />
+```
+
+```tsx
+<Input invalid size="sm" value="-100" onInput={setAmount} />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | string \| number |  | Current value; omit for an uncontrolled input |
+| `type` | string | `text` | Native input type |
+| `size` | xs \| sm \| lg \| xl |  | Kit `sm` or `lg`, on the affix wrapper when there is one; xs renders sm and xl renders lg |
+| `placeholder` | string |  | Native placeholder |
+| `inputmode` | string |  | Native `inputmode`: tel for phones, numeric for codes and postal numbers |
+| `disabled` | boolean | `false` | Native `disabled`; hides the clear button |
+| `readonly` | boolean | `false` | Native `readonly`; hides the clear button |
+| `maxlength` | number |  | Native `maxlength` |
+| `autocomplete` | string | `off` | Native `autocomplete` token |
+| `status` | error \| warning \| success |  | Sets `data-wu-status`; error also sets `aria-invalid="true"`, the only state the kit styles. Wins over `invalid` and `valid` |
+| `invalid` | boolean | `false` | Alias for `status="error"` |
+| `valid` | boolean | `false` | Alias for `status="success"`; ignored when `invalid` is set |
+| `clearable` | boolean | `false` | Shows the `wu-input-clear` button while there is a value and the input is neither disabled nor read only; clearing moves focus to the input |
+| `prefixIcon` | string |  | Text or glyph in `wu-input-prefix`, `aria-hidden` |
+| `suffixIcon` | string |  | Text or glyph in `wu-input-suffix`, `aria-hidden`; replaced by the clear button while it shows |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onInput` | `(value, event)` | Every input event, with the string value first; the clear button calls it with an empty string and no event |
+| `onChange` | `(value, event)` | Native change event, on blur or Enter, with the string value first |
+| `onClear` | `()` | Clear button pressed, after `onInput` with an empty string |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `input`, also inside the affix wrapper; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-invalid` | `true` on the input while the status is error |
+| `data-wu-status` | The resolved status on the input |
+| `dir` | `ltr` on the input for tel, number, email and url types |
+
+## LayerHost
+
+Mounts the body-level layer that hosts dropdown menus, popovers and tooltips.
+
+`WovenProvider` mounts it after the app content; mount it yourself only with `hosts={false}`. It renders an empty `div` with the `wu-layer` class (a React kit class from `styles/layer.scss`: a zero-size fixed element at the modal z-index) and registers it with `useLayer`, so anchored overlays escape overflow clipping. Overlays whose trigger sits in an open dialog render into that dialog's own layer instead. Without the host, the layer service falls back to a `div` it adds to `body`.
+
+- Kind: component
+- Source: `src/components/layer-host.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<WovenProvider hosts={false}>
+  <App />
+  <ToastRegion />
+  <LayerHost />
+  <TooltipHost />
+  <DialogHost />
+</WovenProvider>
+```
+
+```tsx
+// A custom overlay renders into the layer nearest its trigger
+const layer = useLayer();
+createPortal(panel, layer.elementFor(triggerRef.current));
+```
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-layer` element; `className` is appended to `wu-layer` |
+
+## ListItem
+
+One row with main content and trailing actions, for lists built from your own items.
+
+Renders a `div` with the kit `wu-list-item` class and core `flex`, so the core child classes apply and the actions trail at the end. The `main` slot is a growing flex row (core `flex x-center gap-3 grow`) rather than the kit's column body, so leading content and text sit side by side. Each slot renders only when its block is given. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-list-item`
+- Source: `src/components/list-item.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+{units.map((unit) => (
+  <ListItem
+    key={unit.id}
+    main={
+      <div>
+        <p className="wu-text sm">{unit.name}</p>
+        <p className="wu-text sm muted">{unit.tenant}</p>
+      </div>
+    }
+    actions={<Button size="sm" text="Select" onClick={() => select(unit.id)} />}
+  />
+))}
+```
+
+```tsx
+<ListItem main={<><Avatar initials="SU" /> Sample User</>} />
+```
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `main` | Primary content in a growing flex row |
+| `actions` | Trailing controls in a flex row |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-list-item` element; `className` is appended to the kit classes |
+
+## ListPage
+
+Lays out a record list page: header, optional summary and switcher, toolbar, body and footer.
+
+Renders a `PageHeader` from `title` and `subtitle`, with the `action` block in its actions slot, then each region in a column. The toolbar row is `wu-list-page-toolbar` and its trailing group `wu-list-page-toolbar-end` (React kit classes from `styles/list-page.scss`); the end group ends with an element the body's table renders its Options trigger into, passed to a function `body` as `optionsTarget`. A function `footer` receives a `Pager`, a `Pagination` preset to show only the range. A client component: it holds the options host element in state.
+
+- Kind: component
+- Kit classes: `wu-page-header`
+- Source: `src/components/list-page.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<ListPage title="Vendors" body={({ optionsTarget }) => <VendorTable optionsTarget={optionsTarget} />} />
+```
+
+```tsx
+<ListPage
+  title="Leases"
+  subtitle="Every lease in the active region."
+  isEmpty={rows.length === 0}
+  action={<Button variant="brand" icon="plus" text="New Lease" />}
+  toolbar={<Input type="search" aria-label="Search leases" value={search} onInput={setSearch} />}
+  body={({ optionsTarget }) => <LeaseTable rows={rows} optionsTarget={optionsTarget} />}
+  empty={<EmptyState description="No leases match these filters." />}
+  footer={({ Pager }) => <Pager page={1} limit={50} total={count} />}
+/>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | string |  | Page title, passed to `PageHeader` |
+| `subtitle` | string |  | Page subtitle, passed to `PageHeader` |
+| `isEmpty` | boolean | `false` | Renders the `empty` block in place of the `body` block |
+| `hideSwitcher` | boolean | `false` | Hides the `switcher` row even when the block is given |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `action` | Primary page actions in the header |
+| `summary` | Content between the header and the switcher, such as stat cards |
+| `switcher` | Row for tabs or a view switcher, spread between start and end |
+| `toolbar` | Filters and search at the start of the toolbar row |
+| `toolbarEnd` | Controls at the end of the toolbar row, before the table Options trigger |
+| `body` | The list, usually a table; a function receives `{ optionsTarget }`, the options host element, null until mounted |
+| `empty` | Shown in place of the body while `isEmpty` is set |
+| `footer` | Below the body; a function receives `{ Pager }`, `Pagination` with `rangeOnly` set |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the page root; `className` is appended to its classes |
+
+## List
+
+Renders a list of short rows from strings, labeled items or your own list items.
+
+Renders a `ul`, or an `ol` with `ordered`; both carry `role="list"` and no markers. Each item of `items` becomes a `wu-list-item` with a `wu-list-title` and an optional `aria-hidden` icon. Children replace the generated items. For a row with main content and trailing actions use `ListItem`. Kit modifiers without a prop, such as `divided`, go in `className`. `plain`, `inline` and `bordered` have no kit equivalent and are not props. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-list`, `wu-list-item`, `wu-list-body`, `wu-list-title`
+- Source: `src/components/list.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<List items={units} />
+```
+
+```tsx
+<List items={amenities} ordered compact className="divided" />
+```
+
+```tsx
+<List className="divided">
+  <li className="wu-list-item">
+    <div className="wu-list-body">
+      <p className="wu-list-title">March rent</p>
+      <p className="wu-list-text">Unit 1204, $8,500</p>
+    </div>
+    <Tag variant="success" text="Paid" />
+  </li>
+</List>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `items` | array | `[]` | Strings, or objects with `label` and an optional `icon`; ignored when children are given |
+| `ordered` | boolean | `false` | Renders an `ol` instead of a `ul` |
+| `compact` | boolean | `false` | Kit `sm` modifier: tighter row padding |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Your own `li` elements with the kit `wu-list-item`, `wu-list-body`, `wu-list-title` and `wu-list-text` parts, as children; replaces `items` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `ul` or `ol`; `className` is appended to the kit classes |
+
+## Modal
+
+Shows a modal dialog with a header, a body and an optional footer.
+
+Renders a native `dialog` opened with `showModal()` only while `open` is true; nothing is in the DOM otherwise. The caller owns the open state: the close button, a backdrop click and Escape call `onClose`, and the caller sets `open` to false. Focus is trapped inside and returns to the trigger on close. Menus and tooltips opened inside the dialog render on its own `wu-layer`.
+
+- Kind: component
+- Kit classes: `wu-modal`, `wu-modal-header`, `wu-modal-title`, `wu-modal-close`, `wu-modal-body`, `wu-modal-footer`
+- Source: `src/components/modal.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Modal
+  open={open}
+  title="Cancel lease?"
+  subtitle="Unit 1204"
+  onClose={close}
+  body="The tenant is notified by email."
+  footer={<Button variant="danger" text="Cancel lease" onClick={confirm} />}
+/>
+```
+
+```tsx
+<Modal open={open} title="Backdrop click ignored" closeOnBackdrop={false} onClose={close}>
+  <Text text="Escape or the close button still close it." />
+</Modal>
+```
+
+```tsx
+<Modal
+  open={open}
+  onClose={close}
+  header={(titleId) => (
+    <h2 id={titleId} className="wu-modal-title">Custom header</h2>
+  )}
+  body="The heading above carries the title id."
+/>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `open` | boolean | `false` | Renders the dialog and opens it while true |
+| `title` | string |  | Header title in `wu-modal-title` (an `h2`) and the dialog's accessible name |
+| `subtitle` | string |  | Muted line under the title; needs `title` |
+| `size` | sm \| md \| lg \| xl \| full | `md` | Kit width modifier; md adds no modifier, xl renders `lg`, unknown values render the default width |
+| `animated` | boolean | `true` | Kit `animated` modifier; pass false to open without motion |
+| `showClose` | boolean | `true` | Pass false to hide the header close button; only applies to the `title` header |
+| `closeOnBackdrop` | boolean | `true` | Pass false to ignore a click outside the dialog |
+| `closeOnEsc` | boolean | `true` | Pass false to ignore Escape |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onClose` | `()` | Close requested by the close button, the backdrop or Escape; set `open` to false in response |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `header` | Content of `wu-modal-header`; replaces the title, subtitle and close button; a function receives the title id to put on your heading |
+| `body` | Content of `wu-modal-body`; wins over children |
+| `default` | Body content as children when no `body` is given |
+| `footer` | Action row in `wu-modal-footer`; rendered only when given |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `dialog` element; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-labelledby` | Set on the dialog to the title id when `title` or `header` is given |
+
+## PageHeader
+
+Heads a page with its title, a subtitle, a breadcrumb row, meta facts and actions.
+
+The title renders as the page `h1`. A `breadcrumb` node renders as a direct child, so the kit gives it its own row above the title. The main column renders only when there is a title, a subtitle or `meta`. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-page-header`, `wu-page-header-main`, `wu-page-header-title`, `wu-page-header-text`, `wu-page-header-actions`
+- Source: `src/components/page-header.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<PageHeader title="Riverside Tower" subtitle="42 units, South Congress" bordered />
+```
+
+```tsx
+<PageHeader
+  title="Riverside Tower"
+  breadcrumb={<Breadcrumb items={crumbs} />}
+  meta={<Tag variant="success" text="Active" />}
+/>
+```
+
+```tsx
+<PageHeader
+  title="Riverside Tower"
+  actions={
+    <>
+      <Button size="sm" text="Export" />
+      <Button variant="brand" size="sm" text="Add Unit" />
+    </>
+  }
+/>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | string |  | Page title in `wu-page-header-title`, an `h1` |
+| `subtitle` | string |  | Line under the title in `wu-page-header-text` |
+| `bordered` | boolean | `false` | Kit `divided` modifier: a rule and padding under the header |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `breadcrumb` | Trail on its own row above the title; pass a `Breadcrumb` |
+| `meta` | Tags, badges and short facts beside the title, in a muted small text row |
+| `actions` | Buttons in `wu-page-header-actions`, aligned to the inline end |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `header` element; `className` is appended to the kit classes |
+
+## Pagination
+
+Pages through a long list: a range status, previous and next, page numbers and an optional per-page select.
+
+Up to seven pages are listed in full; past that the list shows the first page, the current page with one neighbor on each side, and the last page, with ellipses between. The status reads `start-end of total`, or `0 results` when the total is 0. Passing a per-page callback renders the per-page select, controlled by `perPage`.
+
+- Kind: component
+- Kit classes: `wu-pagination`, `wu-pagination-total`, `wu-pagination-list`, `wu-pagination-prev`, `wu-pagination-next`, `wu-pagination-ellipsis`, `wu-pagination-size`, `wu-btn`, `wu-select`
+- Source: `src/components/pagination.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Pagination page={page} limit={limit} total={total} onPageChange={setPage} />
+```
+
+```tsx
+<Pagination
+  page={page}
+  perPage={10}
+  total={total}
+  perPageOptions={[10, 20, 30]}
+  onPageChange={setPage}
+  onPerPageChange={setPerPage}
+/>
+```
+
+```tsx
+<Pagination page={page} perPage={10} total={90} onPrevious={previous} onNext={next} />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `page` | number | `1` | Current page, starting at 1 |
+| `perPage` | number | `50` | Rows per page |
+| `limit` | number | `50` | Alias of `perPage`; `perPage` wins when both are given |
+| `total` | number | `0` | Total row count; drives the page list and the status |
+| `perPageOptions` | array | `[50, 100, 250]` | Choices in the per-page select |
+| `size` | xs \| sm \| lg | `sm` | Kit `sm` or `lg` on the nav and the per-page select; xs and unknown values render `sm` |
+| `sm` | boolean | `false` | Older spelling of `size="sm"`; `size` wins when both are given |
+| `rangeOnly` | boolean | `false` | Drops `of total` from the status, for hosts that print the count elsewhere |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onPageChange` | `(page)` | A page number, previous or next was chosen; never called for the current page |
+| `onPerPageChange` | `(perPage)` | The per-page select changed, with the new number; passing it renders the select |
+| `onLimitChange` | `(limit)` | Alias of `onPerPageChange`; both are called when both are given |
+| `onPrevious` | `()` | Replaces the previous step for controllers without a page model; not called on page 1 |
+| `onNext` | `()` | Replaces the next step; not called on the last page |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `nav` element; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-current` | `page` on the button of the current page |
+| `disabled` | Set on previous on the first page and on next on the last page |
+
+## Panel
+
+Groups related content on a padded surface with an optional header and footer.
+
+The header renders only for `title` or `header`, the body only for `body` or children, and the footer only for `footer`. Named blocks win over `title` and the children. `compact`, `raised` and `interactive` have no kit equivalent and are not props. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-panel`, `wu-panel-header`, `wu-panel-title`, `wu-panel-body`, `wu-panel-footer`
+- Source: `src/components/panel.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Panel title="Property Filters">
+  <p className="wu-text sm muted">Default padded panel with a title.</p>
+</Panel>
+```
+
+```tsx
+<Panel
+  title="Unit Maintenance"
+  body="Next inspection in three days."
+  footer={<Button variant="brand" size="sm" text="Save" />}
+/>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | string |  | Title in `wu-panel-title`, an `h3`, inside `wu-panel-header` |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `header` | Content of `wu-panel-header`; replaces the title header |
+| `body` | Content of `wu-panel-body`; wins over the children |
+| `default` | Body content as children when no `body` is given |
+| `footer` | Content of `wu-panel-footer` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-panel` element; `className` is appended to the kit classes |
+
+## Popover
+
+Opens a small non-modal panel anchored to a trigger, with an optional title and action row.
+
+The panel mounts only while open, portaled into the nearest `wu-layer`, so no ancestor clips it. It is placed against the trigger wrapper and flips to the opposite side when it does not fit; start and end move below or above the trigger when neither side fits, so the panel never covers it. Escape, a click outside, or the trigger scrolling out of view closes it; closing from inside the panel returns focus to the trigger. Without `open` the popover keeps its own state.
+
+Keyboard order follows a native popover: opening leaves focus on the trigger, Tab from the trigger enters the panel (its first control, else the panel itself), Shift+Tab from the start of the panel returns to the trigger, and Tab past its end moves on to the control after the trigger.
+
+- Kind: component
+- Kit classes: `wu-popover`, `wu-popover-title`, `wu-popover-actions`
+- Source: `src/components/popover.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Popover
+  title="Details"
+  trigger={(toggle, isOpen) => <Button text="Open" onClick={toggle} aria-expanded={isOpen ? 'true' : 'false'} />}
+  body="The popover keeps its own open state."
+/>
+```
+
+```tsx
+<Popover
+  title="Quick actions"
+  open={open}
+  onToggle={setOpen}
+  onClose={() => setOpen(false)}
+  trigger={(toggle) => <Button text="Unit actions" onClick={toggle} />}
+  body="Edit, duplicate, or archive this unit."
+  footer={<Button size="sm" text="Archive" onClick={archive} />}
+/>
+```
+
+```tsx
+<Popover
+  placement="bottom"
+  align="end"
+  trigger={(toggle) => <Button icon="dots-three" shape="square" aria-label="More" onClick={toggle} />}
+  body="Aligned to the trigger's end edge."
+/>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | string |  | Heading in `wu-popover-title`, an `h3`; also labels the panel |
+| `placement` | top \| bottom \| start \| end | `bottom` | Preferred side, logical; unknown values render bottom |
+| `align` | end |  | Aligns the panel to the trigger's end edge; any other value centers it |
+| `open` | boolean |  | Controlled open state; omit for uncontrolled mode |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onToggle` | `(true)` | Controlled mode only: the trigger asked to open; set `open` in response |
+| `onClose` | `()` | The popover closed, by the trigger, Escape, a click outside or the trigger leaving the viewport |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `trigger` | The control that opens the popover: a function receiving `(toggle, isOpen)`, or a node |
+| `body` | Panel content |
+| `footer` | Action row in `wu-popover-actions`; rendered only when given |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the wrapper around the trigger, not on the panel; `className` is appended to its classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `role` | `dialog` on the panel, which is a `popover="manual"` element |
+| `tabindex` | `-1` on the panel, so Tab can focus a panel with no controls |
+| `aria-labelledby` | Set on the panel to the title id when `title` is given |
+
+## ProgressCircle
+
+Shows a percentage as a ring, with an optional value at its center.
+
+Renders an element with `role="progressbar"` and sets `--wu-progress-circle--Value` for the kit ring. The value is clamped to 0 through 100; non-numeric input renders 0. `strokeWidth` has no kit equivalent and is not a prop. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-progress-circle`, `wu-progress-circle-label`
+- Source: `src/components/progress-circle.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<ProgressCircle value={75} showText />
+```
+
+```tsx
+<ProgressCircle value={45} variant="success" showText size="sm" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | number | `0` | Percentage, clamped to 0 through 100 |
+| `variant` | success \| danger \| warning \| info |  | Kit role modifier for the ring; brand, secondary and unknown values render the default brand ring |
+| `size` | xs \| sm \| lg \| xl |  | Kit `sm` or `lg`; xs renders `sm`, xl renders `lg`; omit for the default size |
+| `showText` | boolean | `false` | Renders the value with a percent sign in `wu-progress-circle-label` at the center |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-progress-circle` element; `className` is appended to the kit classes; pass `aria-label` to name it |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-valuenow` | The clamped value, with `aria-valuemin` 0 and `aria-valuemax` 100, on the progressbar |
+
+## Progress
+
+Shows how far a task has run as a native progress bar.
+
+Renders a native `progress` with `max="100"`. Without a value attribute (`indeterminate`) the kit shows its sliding segment. The value is clamped to 0 through 100; non-numeric input renders 0. `striped` has no kit equivalent and is not a prop. A client component: it calls `useId` for the label link.
+
+- Kind: component
+- Kit classes: `wu-progress`, `wu-progress-label`
+- Source: `src/components/progress.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Progress value={35} showText label="7 of 20 units" />
+```
+
+```tsx
+<Progress value={60} variant="success" size="lg" />
+```
+
+```tsx
+<Progress indeterminate aria-label="Loading" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | number | `0` | Native value, clamped to 0 through 100 |
+| `variant` | success \| danger \| warning \| info |  | Kit role modifier for the fill; brand, secondary and unknown values render the default brand fill |
+| `size` | xs \| sm \| lg \| xl |  | Kit `sm` or `lg`; xs renders `sm`, xl renders `lg`; omit for the default height |
+| `indeterminate` | boolean | `false` | Omits the value attribute, so the kit shows its sliding segment |
+| `showText` | boolean | `false` | Renders a `wu-progress-label` above the bar, linked with `htmlFor` |
+| `label` | string |  | Label text when `showText` is set; defaults to the value with a percent sign |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `progress` element, not on the label; `className` is appended to the kit classes; pass `aria-label` when there is no visible label |
+
+## Radio
+
+One native radio with its label; a set shares a name.
+
+The radio is controlled: derive `checked` from the group value and update it from `onChange`, which fires only when this radio becomes checked. Without `checked` the browser keeps the state. The invalid state of a set belongs to the group: `FieldGroup` writes `aria-invalid`; `status` marks this input only. A client component: it owns the change handler.
+
+- Kind: component
+- Kit classes: `wu-radio`, `wu-radio-input`, `wu-radio-label`
+- Source: `src/components/radio.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Radio name="status" value="rented" label="Rented" checked={status === 'rented'} onChange={setStatus} />
+```
+
+```tsx
+<Radio name="type" value="villa" checked={type === 'villa'} onChange={setType}>Villa</Radio>
+```
+
+```tsx
+<Radio name="locked" disabled label="Disabled" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | string |  | Native name shared by every radio in the set |
+| `value` | string |  | Native value, reported to `onChange` |
+| `checked` | boolean |  | Checked state |
+| `label` | string |  | Label in `wu-radio-label` when no children are given |
+| `disabled` | boolean | `false` | Native disabled; the kit dims the control and label |
+| `size` | xs \| sm \| lg \| xl |  | Kit `sm` or `lg`; xs renders `sm`, xl renders `lg` |
+| `status` | error \| warning \| success |  | Written as `data-wu-status` on this input only; no `aria-invalid` |
+| `invalid` | boolean | `false` | Alias of `status="error"` |
+| `valid` | boolean | `false` | Alias of `status="success"` |
+| `describedBy` | string |  | `aria-describedby` on the input, for a message outside a field |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onChange` | `(value, event)` | Called with this radio's `value` when it becomes checked |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Label content in `wu-radio-label`, as children; wins over `label` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `label` element that wraps the input; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `data-wu-status` | The resolved status on the input |
+
+## Segmented
+
+Picks one option, or several, from a short row of segments.
+
+Single mode renders native radios sharing one name in a `radiogroup`; `multiple` renders native checkboxes in a `group` and the value is an array. Arrow keys, Home and End move between enabled segments, following the reading direction: single mode moves the value with focus, multiple mode moves focus only, so Space toggles. Without `value` the component keeps its own state; single mode starts on the first enabled option, multiple mode with none raised. Icons and labels sit in `wu-segmented-icon` and `wu-segmented-label` spans, which only this package sets; an option `count` renders a `wu-badge`, grouped for `locale`; give it to every option of a set or to none. A client component: it owns the uncontrolled value and the arrow keys.
+
+- Kind: component
+- Kit classes: `wu-segmented`, `wu-segmented-item`, `wu-segmented-input`, `wu-badge`
+- Source: `src/components/segmented.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Segmented options={views} value={view} onChange={setView} />
+```
+
+```tsx
+<Segmented options={views} value={view} onChange={setView} iconOnly />
+```
+
+```tsx
+<Segmented options={amenities} value={selected} onChange={setSelected} multiple />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `options` | array | `[]` | Objects with `id` (or `value`), `label`, and optional `icon` (Phosphor name), `count` and `disabled` |
+| `value` | string \| array |  | Controlled value: one id, or an array of ids with `multiple`; omit for uncontrolled mode |
+| `multiple` | boolean | `false` | Several segments can be raised at once; the value is an array |
+| `size` | xs \| sm \| lg \| xl |  | Kit `sm` or `lg`; xs renders `sm`, xl renders `lg` |
+| `iconOnly` | boolean | `false` | Labels get `sr-only`; each segment keeps its label as a `title` |
+| `fit` | boolean | `false` | Kit `fit` modifier: each segment as wide as its label instead of equal widths |
+| `fill` | boolean | `false` | Adds the core `w-full` utility so segments split the width; otherwise the control sizes to its content, also under a flex parent |
+| `locale` | string |  | Locale for grouping option counts; defaults to the browser language |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onChange` | `(value, option)` | Single mode: the chosen id; multiple mode: the next array of ids; the option object second |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `icon` | A node, or a function receiving the option; replaces the Phosphor icon drawn from `option.icon` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-segmented` element; `className` is appended to the kit classes; an `onKeyDown` passed here runs after the arrow keys |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `role` | `radiogroup` in single mode, `group` in multiple mode |
+
+## Select
+
+A native select built from a list of options.
+
+Options are strings, or objects with `value` and `label`. An option is selected when its value strictly equals `value`. `onChange` receives the native value, which is always a string. Controlled when `value` is passed; without it the select keeps the user's pick. A client component: it owns the change handler.
+
+- Kind: component
+- Kit classes: `wu-select`
+- Source: `src/components/select.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Select value={region} options={regions} onChange={setRegion} />
+```
+
+```tsx
+<Select size="sm" options={types} placeholder="Choose a property type" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `options` | array | `[]` | Strings, or objects with `value` and `label` |
+| `value` | string \| number |  | Selected option value, compared with `===` |
+| `placeholder` | string |  | Renders a disabled first option, selected while no option matches `value` |
+| `size` | xs \| sm \| lg \| xl |  | Kit `sm` or `lg`; xs renders `sm`, xl renders `lg` |
+| `disabled` | boolean | `false` | Native disabled |
+| `status` | error \| warning \| success |  | Written as `data-wu-status`; error also sets `aria-invalid`; wins over `invalid` and `valid` |
+| `invalid` | boolean | `false` | Alias of `status="error"` |
+| `valid` | boolean | `false` | Alias of `status="success"` |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onChange` | `(value, event)` | Selection changed; the value is the option value as a string |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `select` element; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-invalid` | `true` while the status is error |
+| `data-wu-status` | The resolved status |
+
+## SidebarLink
+
+A sidebar row that runs an action instead of navigating.
+
+Renders a `button` with the kit `wu-sidebar-link` look. For links use an `a` (or your router's link) with `className="wu-sidebar-link"` and `aria-current` instead.
+
+- Kind: component
+- Kit classes: `wu-sidebar-link`, `wu-sidebar-label`
+- Source: `src/components/sidebar-link.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<SidebarLink icon="▤" label="Units" active={active === 'units'} onClick={() => pick('units')} />
+```
+
+```tsx
+<SidebarLink icon="▤" onClick={pick}>
+  Units <Badge count variant="danger" value={3} />
+</SidebarLink>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `icon` | string |  | Literal glyph before the label, hidden from assistive technology |
+| `label` | string |  | Label in `wu-sidebar-label` when no children are given |
+| `active` | boolean | `false` | Sets `aria-current="page"`, the kit current-link look |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onClick` | `(event)` | The row was clicked |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Label content in `wu-sidebar-label`, as children; wins over `label` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `button` element; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-current` | `page` while `active` is set |
+
+## Sidebar
+
+The main navigation column, with a brand header, navigation content and a footer.
+
+Renders a `nav`. With `dismissible`, below the kit `md` breakpoint it renders inside a `wu-drawer` dialog from the inline start, with focus trap, Escape and backdrop close; `open` opens it. Navigation content uses the kit parts directly (`wu-sidebar-section`, `wu-sidebar-heading`, `wu-sidebar-list`, `wu-sidebar-link`) or `SidebarLink`. The server render is the inline nav; the drawer mode starts after hydration.
+
+- Kind: component
+- Kit classes: `wu-sidebar`, `wu-sidebar-header`, `wu-sidebar-footer`, `wu-drawer`, `wu-title`
+- Source: `src/components/sidebar.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Sidebar pinned brandTitle="WovenUI" brandSubtitle="React kit">
+  <ul className="wu-sidebar-list">
+    <li><a href="/button" className="wu-sidebar-link"><span className="wu-sidebar-label">Button</span></a></li>
+  </ul>
+</Sidebar>
+```
+
+```tsx
+<Sidebar open={open} dismissible onDismiss={close} brandTitle="WovenUI" footer="12 pages">
+  ...
+</Sidebar>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `collapsed` | boolean | `false` | Kit `collapsed` modifier: an icon rail |
+| `pinned` | boolean | `false` | Kit `pinned` modifier: sticks beside scrolling content and scrolls on its own |
+| `animated` | boolean | `false` | Kit `animated` modifier: animates the width when motion is allowed |
+| `dismissible` | boolean | `false` | Below `md` renders the sidebar in a `wu-drawer` dialog |
+| `open` | boolean | `false` | With `dismissible`, below `md`: opens the drawer dialog |
+| `label` | string | `Main` | `aria-label` of the nav, and of the drawer dialog |
+| `brandTitle` | string |  | Header title when no `brand` is given |
+| `brandSubtitle` | string |  | Muted second header line under `brandTitle` |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onDismiss` | `()` | Escape pressed or backdrop clicked while the drawer is open; set `open` to false in response |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `brand` | Content of `wu-sidebar-header`; replaces the brand title and subtitle |
+| `default` | Navigation content, as children |
+| `footer` | Content of `wu-sidebar-footer`, pushed to the bottom |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `nav` element in both modes; `className` is appended to the kit classes |
+
+## Skeleton
+
+A loading placeholder in the shape of the content to come.
+
+Every skeleton is animated and hidden from assistive technology. With `lines` above 1 it renders that many kit text lines in a group, and the kit shortens the last line. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-skeleton`
+- Source: `src/components/skeleton.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Skeleton shape="text" width="50" />
+```
+
+```tsx
+<Skeleton lines={3} />
+```
+
+```tsx
+<Skeleton shape="circle" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `shape` | text \| title \| circle \| rect |  | Kit `text` or `circle`; title renders `text`, rect and no value render the kit default block |
+| `width` | 25 \| 50 \| 75 \| full |  | Sets `--wu-skeleton--Width` as a percentage; ignored when `lines` is above 1 |
+| `lines` | number |  | Above 1 renders that many text lines in an `aria-hidden` group |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the skeleton, or on the group with `lines` above 1; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-hidden` | `true` on the skeleton or the group |
+
+## Spinner
+
+An indeterminate loading indicator.
+
+Renders a `span` with `role="status"` and `aria-label="Loading"`. It draws in the current text color, so a parent text color tints it. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-spinner`
+- Source: `src/components/spinner.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Spinner />
+```
+
+```tsx
+<span className="text-brand"><Spinner size="lg" /></span>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `size` | xs \| sm \| lg \| xl |  | Kit `sm` or `lg`; xs renders `sm`, xl renders `lg`; omit for the default size |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `span`; `className` is appended to the kit classes; pass `aria-label` to replace "Loading" |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `role` | `status`, with `aria-label="Loading"` |
+
+## SplitButton
+
+One primary action joined to a caret that opens a menu of related actions.
+
+Renders a `Dropdown` root with the kit `wu-btn-group` class, holding a `Button` for the primary action and a `wu-btn caret` button for the menu, which opens end-aligned under the group. Enter and Space on the primary stay a plain click and never open the menu. Give each menu item `wu-dropdown-item` and `role="menuitem"`, wrapped in a `role="group"`.
+
+- Kind: component
+- Kit classes: `wu-btn-group`, `wu-btn`, `wu-dropdown`
+- Source: `src/components/split-button.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<SplitButton
+  label="Import"
+  icon="upload-simple"
+  menuLabel="Import and export"
+  onClick={runImport}
+  menu={(close) => (
+    <div role="group" aria-label="Import and export">
+      <button type="button" className="wu-dropdown-item" role="menuitem" tabIndex={-1} onClick={() => { close(); exportCsv(); }}>
+        Export CSV
+      </button>
+    </div>
+  )}
+/>
+```
+
+```tsx
+<SplitButton variant="brand" label="Save" primaryDisabled={saving} onClick={save} menu={(close) => <SaveMenu close={close} />} />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | string |  | Primary label when no children are given |
+| `variant` | brand \| danger \| secondary \| subtle \| ghost \| link | `subtle` | Applied to both halves, as on `Button` |
+| `size` | xs \| sm \| md \| lg \| xl | `md` | Applied to both halves; xs renders `sm`, xl renders `lg` |
+| `icon` | string |  | Icon of the primary button, as on `Button` |
+| `menuLabel` | string | `More actions` | `aria-label` of the caret button |
+| `disabled` | boolean | `false` | Disables the primary, the caret and the menu |
+| `primaryDisabled` | boolean | `false` | Disables the primary only; the caret and its menu stay usable |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onClick` | `(event)` | Primary button clicked; passed to `Button`, so not called while disabled |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Primary label content as children; wins over `label` |
+| `menu` | Menu items: a function receiving `close`, or a node |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-btn-group` root; `className` is appended to its classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-expanded` | On the caret: `true` while the menu is open, else `false`, with `aria-haspopup="menu"` |
+
+## Stat
+
+Shows one headline figure with its label and an optional change line.
+
+Renders an anchor with `href`, else a `div`. Both share an inner part that renders, in order: the optional icon in an `aria-hidden` span, the kit `wu-stat-label`, the always present `wu-stat-value`, the `wu-stat-delta` change line and the content block in a plain `div`. The kit stat has no icon or content part, so those two carry no kit class. Only the change line takes a role. The Ember `route`, `model`, `models` and `query` arguments are dropped: the kit has no router. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-stat`, `wu-stat-label`, `wu-stat-value`, `wu-stat-delta`
+- Source: `src/components/stat.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Stat variant="success" label="Occupancy rate" value="94%" delta="+2.1% this month" />
+```
+
+```tsx
+<Stat size="lg" label="Large" value="37" />
+```
+
+```tsx
+<Stat href="/leases" label="Open leases" value="37" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | string |  | Kit `wu-stat-label`, muted, above the value |
+| `value` | string \| number |  | Kit `wu-stat-value`, the headline figure; always rendered |
+| `delta` | string |  | Kit `wu-stat-delta` change line under the value |
+| `variant` | success \| danger |  | Role modifier on the change line only; other values render the muted change line |
+| `size` | xs \| sm \| lg \| xl |  | Kit `sm` or `lg` value size; xs renders sm and xl renders lg; omitted renders the kit default |
+| `icon` | string |  | Glyph text in an `aria-hidden` span with no kit styling; a node is the icon block |
+| `href` | string |  | Renders the stat as an anchor |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `icon` | A node passed as `icon` is custom icon content in the `aria-hidden` span |
+| `content` | Trails the value and change line in a plain `div`, for a sparkline or a note |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-stat` root: the anchor or the `div`; `className` is appended to the kit classes |
+
+## TableSection
+
+Frames a table with a heading row: title and meta on the start side, actions and the table options on the end side.
+
+Renders a `section` laid out with core utilities (`flex col gap-3`). The heading row carries the kit class `wu-table-section-head` and ends with the `wu-table-section-options` host, both styled in `styles/table-section.scss`; the CSS kit has no table section part. A function `body` receives `optionsTarget`, the host element, for a table to render its Options trigger into with `createPortal`. With no title, meta or actions the heading row stays hidden until something renders into the host.
+
+- Kind: component
+- Source: `src/components/table-section.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<TableSection title="History" icon="clock" actions={<Button size="sm" text="Add" />} body={<table>...</table>} />
+```
+
+```tsx
+<TableSection title="Prices" meta={<Badge variant="success" value="Healthy" />} body={<table>...</table>} />
+```
+
+```tsx
+<TableSection body={({ optionsTarget }) => <MyTable optionsTarget={optionsTarget} />} />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | string |  | Heading text in an `h2` on the start side |
+| `icon` | string |  | Phosphor icon name drawn before the title through `Icon`; needs `title` |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `meta` | Content beside the title, before the end group |
+| `actions` | Controls on the end side, before the options host |
+| `body` | The table; a function receives `{ optionsTarget }`, the options host element, null until mounted |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `section` element; `className` is appended to the layout classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `is-bare` | Class on the heading row with no title, meta or actions; the row shows only once the options host has content |
+
+## Tabs
+
+Switches between views with a tab list and one panel, controlled or uncontrolled.
+
+Renders the kit `wu-tabs` with a `wu-tabs-list` of `wu-tabs-tab` buttons and, only when children are given, one `wu-tabs-panel`. With `activeTab` the caller owns the state; without it the component starts on the first enabled tab and keeps its own. Arrow keys, Home and End move between enabled tabs with a roving `tabindex`; horizontal arrows follow the document direction. A tab `count` renders a kit `wu-badge` grouped for `locale`; give it to every tab of a set or to none.
+
+- Kind: component
+- Kit classes: `wu-tabs`, `wu-tabs-list`, `wu-tabs-tab`, `wu-tabs-panel`, `wu-badge`
+- Source: `src/components/tabs.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Tabs tabs={unitTabs} activeTab={activeUnitTab} onChange={setActiveUnitTab}>
+  {(tabId) => (tabId === 'overview' ? <Text text="Unit 1204, Riverside Tower, currently leased." /> : <Text text="Leased to Carlos Rivera, $8,500/month." />)}
+</Tabs>
+```
+
+```tsx
+<Tabs tabs={plainTabs}>{(tabId) => <Text text={`Active: ${tabId}`} />}</Tabs>
+```
+
+```tsx
+<Tabs tabs={unitTabs} variant="pills" activeTab={activeUnitTab} onChange={setActiveUnitTab} />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tabs` | array | `[]` | Objects with `id`, `label` and optional `icon` (Phosphor name), `count` and `disabled`; omitted renders an empty list |
+| `activeTab` | string |  | Controlled active id; omit for uncontrolled mode, which starts on the first enabled tab |
+| `variant` | underline \| pills \| enclosed |  | Kit style: pills renders `boxed`, enclosed renders `card`; underline and other values render the default line |
+| `vertical` | boolean | `false` | Kit `vertical` modifier: tab list at the inline start; up and down arrows replace left and right |
+| `locale` | string |  | Locale for the count badges; defaults to the browser language |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onChange` | `(tabId, tab)` | A tab was selected by click or keyboard; also fires in uncontrolled mode |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Panel content in the kit `wu-tabs-panel`: a function receiving the active tab id, or a node; without children only the tab list renders and tabs carry no `aria-controls` |
+| `icon` | Replaces the Phosphor icon drawn from `tab.icon` in every tab: a function receiving the tab, or a node |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-tabs` root; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-selected` | "true" on the active tab and "false" on the others; only the active tab has `tabindex="0"` |
+| `aria-orientation` | On the tab list: vertical with `vertical`, else horizontal |
+
+## Tag
+
+Labels an item with a short category, optionally removable.
+
+Renders the kit `wu-tag` as a `span`. With `closable` it adds the kit `wu-tag-remove` button, named "Remove" plus `text` (or "Remove tag" without it) unless `removeLabel` is passed. The component never hides itself; the caller removes the tag from `onClose`. A checkable chip is a plain `button.wu-tag` with `aria-pressed`, written as markup. A client component: it owns the remove click.
+
+- Kind: component
+- Kit classes: `wu-tag`, `wu-tag-remove`
+- Source: `src/components/tag.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Tag variant="success" text="Verified" />
+```
+
+```tsx
+<Tag variant="info" closable text="Closable" onClose={() => remove('Closable')} />
+```
+
+```tsx
+<Tag variant="brand">
+  <Icon icon="car" /> Parking
+</Tag>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `variant` | brand \| secondary \| success \| warning \| danger \| info |  | Role modifier of the same name; secondary renders the kit `gray` hue; unknown values render the neutral tag |
+| `text` | string |  | Label when no children are given; also names the remove button |
+| `closable` | boolean | `false` | Renders the kit `wu-tag-remove` button after the label |
+| `disabled` | boolean | `false` | Disables the remove button and blocks `onClose`; the tag keeps its look |
+| `removeLabel` | string |  | `aria-label` of the remove button; pass it with a children label |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onClose` | `(event)` | Remove button clicked while the tag is not disabled |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Label content as children; replaces `text` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-tag` span; `className` is appended to the kit classes |
+
+## Text
+
+Renders body text with a size, tone, weight and line limit.
+
+Renders the kit `wu-text` as a `p`, or a `span` with `tag="span"`. Sizes sm and lg and the muted tone are kit modifiers, md is the kit default; xs, xl, the role tones, subtle, weights and truncation are core utilities (`text-xs`, `text-brand`, `text-subtle`, `font-bold`, `truncate-2`). A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-text`
+- Source: `src/components/text.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Text muted text="Last synced 4 minutes ago." />
+```
+
+```tsx
+<Text tag="span" size="xs" text="Inline span" />
+```
+
+```tsx
+<Text clamp={2} text={longText} />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tag` | p \| span | `p` | Element; unknown values render `p` |
+| `size` | xs \| sm \| md \| lg \| xl | `md` | Kit `sm` or `lg`; xs and xl add core `text-xs` and `text-xl`; md and unknown values render the kit default |
+| `variant` | brand \| secondary \| success \| warning \| danger \| info |  | Core role text color utility; secondary adds `text-gray`; unknown values add nothing |
+| `weight` | normal \| medium \| semibold \| bold |  | Core `font-{weight}` utility |
+| `muted` | boolean | `false` | Kit `muted` modifier |
+| `subtle` | boolean | `false` | Core `text-subtle` utility, lighter than muted |
+| `truncate` | boolean | `false` | Core `truncate` utility: one line with an ellipsis |
+| `clamp` | 2 \| 3 |  | Core `truncate-2` or `truncate-3` utility; a number or a string |
+| `text` | string |  | Content when no children are given |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Content as children; replaces `text` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `p` or `span`; `className` is appended to the kit classes |
+
+## Textarea
+
+Multi-line text control with a validation status.
+
+Renders the kit `wu-textarea`, three rows by default. Controlled: pass `value` and update it from `onInput`; without `value` the textarea keeps its own text. The kit textarea has no sizes, so a `size` prop is accepted and ignored, as in the Ember kit. A status writes `data-wu-status`; error also sets `aria-invalid`, the state the kit styles. A client component: it owns the input and change handlers.
+
+- Kind: component
+- Kit classes: `wu-textarea`
+- Source: `src/components/textarea.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Textarea value={notes} rows={4} placeholder="Unit notes" onInput={setNotes} />
+```
+
+```tsx
+<Textarea invalid value="Too long for this field" rows={2} onInput={setNotes} />
+```
+
+```tsx
+<Textarea maxlength={80} rows={2} placeholder="Max 80 characters" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `value` | string |  | Current value; update it from `onInput` |
+| `rows` | number | `3` | Visible rows |
+| `resize` | none \| both \| horizontal \| vertical |  | Inline CSS `resize`; unknown values leave the kit default |
+| `placeholder` | string |  | Native placeholder |
+| `disabled` | boolean | `false` | Native `disabled` |
+| `readonly` | boolean | `false` | Native `readonly` |
+| `maxlength` | number |  | Native `maxlength` |
+| `status` | error \| warning \| success |  | Writes `data-wu-status`; error also sets `aria-invalid`; wins over `invalid` and `valid` |
+| `invalid` | boolean | `false` | Alias of `status="error"` |
+| `valid` | boolean | `false` | Alias of `status="success"` |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onInput` | `(value, event)` | Every input event, with the string value first |
+| `onChange` | `(value, event)` | Native change event, with the string value first |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `textarea`, after its own attributes, so a caller attribute wins; `className` is appended to the kit class |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `data-wu-status` | The resolved status: error, warning or success |
+| `aria-invalid` | "true" while the status is error |
+
+## TimelineItem
+
+One event on a `Timeline`: title, time, body and a trailing meta line.
+
+Renders the kit `wu-timeline-item` as an `li`. The title paragraph renders when `title` or `icon` is given; the children replace `description`. There is no completed state: earlier items fill on their own once one item is `active`. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-timeline-item`, `wu-timeline-title`, `wu-timeline-time`, `wu-timeline-text`
+- Source: `src/components/timeline-item.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<TimelineItem title="Bounced" variant="danger" timestamp="12:00" description="Check returned by the bank." />
+```
+
+```tsx
+<TimelineItem title="Payment received" timestamp="Today" icon={<Icon icon="check" />}>
+  <Tag variant="success" text="$8,500" />
+</TimelineItem>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `title` | string |  | Kit `wu-timeline-title` paragraph |
+| `timestamp` | string |  | Kit `wu-timeline-time` line under the title |
+| `description` | string |  | Kit `wu-timeline-text` paragraph when no children are given |
+| `meta` | string |  | A second `wu-timeline-time` line after the body, for example the actor |
+| `variant` | brand \| success \| warning \| danger \| info |  | Kit role modifier on the item: marker color, plus a shape for success, warning and danger; other values render the default marker |
+| `active` | boolean | `false` | Marks the current step of a progress rail |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Body content as children; replaces `description` |
+| `icon` | Glyph inside the title paragraph, in an `aria-hidden` span |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-timeline-item` element; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-current` | "step" while `active` is set |
+
+## Timeline
+
+Lists events in order on a vertical rail.
+
+Renders the kit `wu-timeline` as an `ol`; each entry is a `TimelineItem`. When one item sets `active`, the list reads as a progress rail: earlier items filled, the active one ringed, later ones hollow. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-timeline`
+- Source: `src/components/timeline.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Timeline>
+  <TimelineItem title="Created" timestamp="09:14" description="Lead captured from the website form." meta="by Sara" />
+  <TimelineItem title="Contacted" timestamp="11:02" description="First WhatsApp message sent." />
+</Timeline>
+```
+
+```tsx
+<Timeline>
+  <TimelineItem title="Offer accepted" timestamp="Mon" />
+  <TimelineItem title="Site visit" timestamp="Thu" active description="Scheduled for Thursday." />
+  <TimelineItem title="Lease signed" />
+</Timeline>
+```
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | The `TimelineItem` entries, as children |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-timeline` list; `className` is appended to the kit classes |
+
+## Title
+
+Renders a heading whose level and visual size are chosen apart.
+
+Renders the kit `wu-title` as an `h1` to `h6`, `h2` by default. Pick the level from the document outline and the size from `size`, named by rendered font size. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-title`
+- Source: `src/components/title.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Title tag="h1" size="xl" text="An h1 at the xl size" />
+```
+
+```tsx
+<Title size="xl" weight="semibold" text="Riverside Tower" />
+```
+
+```tsx
+<Title size="sm" tag="h5"><Icon icon="buildings" /> Children content</Title>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tag` | h1 \| h2 \| h3 \| h4 \| h5 \| h6 | `h2` | Heading element; unknown values render `h2` |
+| `size` | xs \| sm \| md \| lg \| xl \| 2xl \| 3xl |  | Kit size by rendered font size: xs, sm, md and lg render kit `sm`; xl the kit default; 2xl kit `lg`; 3xl kit `xl`; omitted or unknown renders kit `lg` |
+| `weight` | normal \| medium \| semibold \| bold |  | Core `font-{weight}` utility |
+| `truncate` | boolean | `false` | Core `truncate` utility: one line with an ellipsis |
+| `text` | string |  | Content when no children are given |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Content as children; replaces `text` |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the heading element; `className` is appended to the kit classes |
+
+## ToastRegion
+
+Renders the toasts queued by `useNotifications`; `WovenProvider` mounts it once.
+
+Renders the kit `wu-toast-region` with one `wu-toast` per entry of `toasts`, keyed by id so a toast never replays its entry animation. The service type maps to the kit variant: error renders danger, unknown types render info. Each toast shows its message in `wu-toast-title` and has a kit `wu-toast-close` button, labeled "Dismiss", that calls `remove`. Mount it yourself only with `hosts={false}` on the provider, for example to pass `position`.
+
+- Kind: component
+- Kit classes: `wu-toast-region`, `wu-toast`, `wu-toast-title`, `wu-toast-close`
+- Source: `src/components/toast-region.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<WovenProvider>
+  <App />
+</WovenProvider>
+```
+
+```tsx
+<ToastRegion position="top-end" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `position` | top-start \| top-end \| bottom-start \| bottom-end | `bottom-end` | Kit corner modifier; bottom-end is the kit default and adds no class, as do unknown values |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-toast-region` element; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `aria-live` | "polite" on the region, with `role="log"` |
+
+## Toggle
+
+On and off switch built on a native checkbox with `role="switch"`.
+
+Renders a kit `wu-toggle` label around a `wu-toggle-input` checkbox; the children become the `wu-toggle-label` text. Controlled: update `checked` from `onChange`; without `checked` the switch keeps its own state. The native checked state is what assistive technology reads, so no `aria-checked` is set. A client component: it owns the change handler.
+
+- Kind: component
+- Kit classes: `wu-toggle`, `wu-toggle-input`, `wu-toggle-label`
+- Source: `src/components/toggle.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Toggle checked={autopay} onChange={setAutopay} aria-label="Autopay" />
+```
+
+```tsx
+<Toggle size="sm" checked={autopay} onChange={setAutopay}>Small</Toggle>
+```
+
+```tsx
+<Toggle disabled checked aria-label="Locked" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `checked` | boolean |  | On or off state; controlled |
+| `size` | xs \| sm \| lg \| xl |  | Kit `sm` or `lg` switch and label; xs renders sm and xl renders lg; omitted renders the kit default |
+| `disabled` | boolean | `false` | Native `disabled`; the kit dims the switch |
+| `required` | boolean | `false` | Sets `aria-required="true"` on the input |
+| `status` | error \| warning \| success |  | Writes `data-wu-status` on the input; error also sets `aria-invalid`; wins over `invalid` and `valid` |
+| `invalid` | boolean | `false` | Alias of `status="error"` |
+| `valid` | boolean | `false` | Alias of `status="success"` |
+| `describedBy` | string |  | `aria-describedby` on the input |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onChange` | `(checked, event)` | Change event, with the new checked boolean first |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | Label text in the kit `wu-toggle-label`, inside the label element, as children |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-toggle` label, not on the input; `aria-label` and `aria-labelledby` go to the input; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `data-wu-status` | On the input: the resolved status |
+| `aria-invalid` | On the input: "true" while the status is error |
+| `aria-required` | On the input: "true" while `required` is set |
+
+## Toolbar
+
+Lays out a row of controls with groups, separators and an end group.
+
+Renders the kit `wu-toolbar`. Its parts are plain markup in the children: `wu-toolbar-group` for controls that stay together, a `span.wu-toolbar-separator` with `aria-hidden` between groups, and `wu-toolbar-end` to push itself and what follows to the end. A server component: it has no state and no effects.
+
+- Kind: component
+- Kit classes: `wu-toolbar`
+- Source: `src/components/toolbar.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Toolbar>
+  <div className="wu-toolbar-group">
+    <Button size="sm" text="All Units" />
+    <Button variant="ghost" size="sm" text="Occupied" />
+  </div>
+  <div className="wu-toolbar-end">
+    <Button variant="brand" size="sm" text="Add Unit" />
+  </div>
+</Toolbar>
+```
+
+```tsx
+<Toolbar bordered size="sm">
+  <Button variant="ghost" size="sm" text="Vacant" />
+  <span className="wu-toolbar-separator" aria-hidden="true"></span>
+  <Button variant="ghost" size="sm" text="Export" />
+</Toolbar>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `bordered` | boolean | `false` | Kit `boxed` modifier: border, padding and the alternate background |
+| `size` | sm |  | Kit `sm` modifier, the smaller gap; other values add nothing |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | The controls and the kit toolbar parts, as children |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-toolbar` element; `className` is appended to the kit classes |
+
+## TooltipHost
+
+Shows the one tooltip for every `data-tooltip` trigger on the page; `WovenProvider` mounts it once.
+
+Installs delegated document listeners: pointer over and focus show the tooltip of the nearest `[data-tooltip]` through `useTooltip`; pointer out, focus out, a touch elsewhere, scroll and resize hide it; Escape hides it and is canceled only while one shows, so the same key does not also close a dialog. While visible it renders one `wu-tooltip` element with a `wu-tooltip-arrow`, both styled in `styles/tooltip.scss`, into the layer nearest the trigger (`elementFor`) through a portal, with the id `wu-tooltip-active`. The logical `data-tooltip-position` resolves to a physical `m-{side}` class for the document direction, then flips when there is no room. `data-tooltip-theme="light"` or `"dark"` fixes the theme: the element gets that `data-theme` and the `m-surface` class. After each render it keeps the box inside the viewport and its arrow on the trigger. Mount it yourself only with `hosts={false}` on the provider.
+
+- Kind: component
+- Source: `src/components/tooltip-host.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<WovenProvider>
+  <App />
+</WovenProvider>
+```
+
+```tsx
+<Button icon="plugs" shape="square" aria-label="Re-pair" data-tooltip="Re-pair device" />
+```
+
+```tsx
+<Button text="Dark" data-tooltip="Dark tooltip on any page" data-tooltip-position="bottom-start" data-tooltip-theme="dark" />
+```
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the rendered `wu-tooltip` element; `className` is appended to the kit classes |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `role` | "tooltip" on the rendered element, whose id is the trigger's `aria-describedby` |
+
+## Topbar
+
+The application header: navigation toggle, brand, search, actions and the signed-in user.
+
+Renders the kit `wu-topbar` as a `header`. Passing `onToggle` adds a kit `wu-btn` icon button, labeled "Toggle navigation" and hidden from `md` up, where the sidebar is no longer off-canvas. The end group `wu-topbar-end` always renders; `user` or `userName` adds a vertical kit `wu-divider` before the user part.
+
+- Kind: component
+- Kit classes: `wu-topbar`, `wu-topbar-brand`, `wu-topbar-end`, `wu-btn`, `wu-divider`
+- Source: `src/components/topbar.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+<Topbar
+  onToggle={toggleSidebar}
+  userName="Jane Doe"
+  userRole="Admin"
+  brand={<span className="wu-title sm">UI Kit</span>}
+  actions={<Button size="xs" text="Action" />}
+/>
+```
+
+```tsx
+<Topbar brand="Acme" search={<Input size="sm" placeholder="Search" aria-label="Search" />} />
+```
+
+```tsx
+<Topbar sticky onToggle={toggleSidebar} userName="Jane Doe" userRole="Admin" />
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sticky` | boolean | `false` | Kit `pinned` modifier: sticks to the top of the scroll container |
+| `brand` | string |  | Brand text in a `span.wu-topbar-brand`; a node is the brand block |
+| `userName` | string |  | Renders the user part at the end when no `user` is given |
+| `userRole` | string |  | Second, muted line of the user part; needs `userName` |
+
+### Callbacks
+
+| Callback | Signature | Description |
+| --- | --- | --- |
+| `onToggle` | `()` | Passing it renders the navigation toggle, shown below `md`, which calls it |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `brand` | A node passed as `brand` renders in a `div.wu-topbar-brand`, after the toggle |
+| `search` | Rendered unwrapped between the brand and the end group |
+| `actions` | Controls at the start of `wu-topbar-end` |
+| `user` | Replaces the user name and role, after a divider in the end group |
+
+### Attributes
+
+| Attributes | Description |
+| --- | --- |
+| `...rest` | Lands on the `wu-topbar` header; `className` is appended to the kit classes |
+
+## WovenProvider
+
+Holds the kit services and mounts the hosts once, after the app content.
+
+Wrap the app once, at its root. The provider creates one of each service (`useDialogs`, `useLayer`, `useNotifications`, `useTooltip`, `useWovenStorage`) and renders its children, then the hosts in this order: `ToastRegion`, `LayerHost`, `TooltipHost`, `DialogHost`. `TooltipHost` comes after `LayerHost`, so a tooltip on a menu item paints above the menu. With `hosts={false}` it renders only its children, and the app mounts the hosts itself in the same order, for example to pass `position` to `ToastRegion`. On unmount it cancels pending toast timers, hides the tooltip and removes the fallback layer.
+
+- Kind: component
+- Source: `src/components/woven-provider.tsx`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+// app/layout.tsx or main.tsx
+<WovenProvider>
+  <App />
+</WovenProvider>
+```
+
+```tsx
+<WovenProvider hosts={false}>
+  <App />
+  <ToastRegion position="top-end" />
+  <LayerHost />
+  <TooltipHost />
+  <DialogHost />
+</WovenProvider>
+```
+
+### Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `hosts` | boolean | `true` | Mounts the four hosts after the children; set false to place them yourself |
+
+### Blocks
+
+| Block | Description |
+| --- | --- |
+| `default` | The app, as children |
+
+## useDialogs
+
+Opens one confirm or alert dialog at a time from code and resolves with the answer.
+
+Returns the `DialogsService` of the nearest `WovenProvider` and re-renders the caller when it changes. `DialogHost` renders the current dialog as `ConfirmModal`; the options use the same names as its props: `title`, `subtitle`, `message`, `confirmText`, `cancelText`, `confirmingText`, `confirmVariant`, `showCancel`, plus `onConfirm`. A call while a dialog is open rejects instead of queuing. An `onConfirm` that returns a promise keeps the dialog open and busy until it settles; a rejection or a throw keeps it open for a retry or cancel, and the call still never rejects. Close and confirm are ignored while busy. Throws outside a `WovenProvider`.
+
+- Kind: service
+- Source: `src/services/dialogs.ts`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+const dialogs = useDialogs();
+const confirmed = await dialogs.confirm({
+  title: 'Archive unit?',
+  message: 'Unit 1204 will leave the active list.',
+  confirmText: 'Archive',
+});
+```
+
+```tsx
+const deleted = await dialogs.confirm({
+  title: 'Delete vendor',
+  confirmText: 'Delete',
+  confirmingText: 'Deleting...',
+  confirmVariant: 'danger',
+  onConfirm: () => api.delete(vendor),
+});
+```
+
+```tsx
+await dialogs.alert({ title: 'Export ready', message: 'The CSV has been sent.' });
+```
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `confirm` | `(options = {}) => Promise<boolean>` | Opens a confirm dialog; resolves true on confirm, false on dismiss; rejects when a dialog is already open |
+| `alert` | `(options = {}) => Promise<boolean>` | `confirm` with `confirmText` "OK" unless given, and no cancel button |
+| `handleConfirm` | `()` | Runs `onConfirm`, then closes and resolves true; bound, passed by the host as the confirm callback |
+| `handleClose` | `()` | Closes and resolves false; bound, passed by the host as the close callback |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `current` | Options of the open dialog; null when closed |
+| `isConfirming` | True while `onConfirm` is pending |
+| `isOpen` | True while a dialog is showing |
+
+## useLayer
+
+Hosts anchored overlays (menus, popovers, tooltips) at body level, or inside the open dialog that holds their trigger.
+
+Returns the `LayerService` of the nearest `WovenProvider`. A body-level host escapes overflow clipping. A modal dialog makes everything outside it inert, so an overlay whose trigger sits in an open dialog renders into that dialog's own layer, registered by the dialog component. `LayerHost` registers the body-level `wu-layer` element; without it a fallback `div.wu-layer` is appended to the body on first use and removed when the provider unmounts. Render an overlay with `createPortal` into `elementFor(trigger)`, resolved when it opens. Throws outside a `WovenProvider`.
+
+- Kind: service
+- Source: `src/services/layer.ts`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+const layer = useLayer();
+return open ? createPortal(<div className="wu-popover">...</div>, layer.elementFor(triggerRef.current)) : null;
+```
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `register` | `(element)` | Sets the body-level host; called by `LayerHost` on mount |
+| `unregister` | `(element)` | Clears the host when it is this element; called by `LayerHost` on unmount |
+| `registerDialogLayer` | `(dialog, element)` | Maps an open dialog to its own layer element |
+| `unregisterDialogLayer` | `(dialog)` | Forgets the dialog's layer |
+| `elementFor` | `(trigger) => HTMLElement` | The connected layer of the nearest open dialog holding the trigger, else `element` |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `element` | The registered body-level host, else the fallback element |
+| `host` | Registered host element, or null |
+
+## useNotifications
+
+Queues toast messages that `ToastRegion` renders.
+
+Returns the `NotificationsService` of the nearest `WovenProvider`. Each toast is `{ id, message, type }`. A toast with a duration above 0 removes itself after that many milliseconds; a duration of 0 keeps it until `remove` or `clear`. Throws outside a `WovenProvider`.
+
+- Kind: service
+- Source: `src/services/notifications.ts`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+const notifications = useNotifications();
+notifications.success('Contact saved');
+const id = notifications.add('Syncing contacts', 'info', 0);
+notifications.remove(id);
+```
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `add` | `(message, type = "info", duration = 4000) => id` | Queues a toast and returns its id |
+| `success` | `(message, duration = 4000) => id` | Queues a success toast |
+| `info` | `(message, duration = 4000) => id` | Queues an info toast |
+| `warning` | `(message, duration = 4000) => id` | Queues a warning toast |
+| `error` | `(message, duration = 0) => id` | Queues an error toast, sticky by default |
+| `remove` | `(id)` | Dismisses one toast |
+| `clear` | `()` | Dismisses all toasts |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `toasts` | Array of `{ id, message, type }` entries, oldest first |
+
+## useTooltip
+
+Holds the one tooltip `TooltipHost` renders, read from a trigger's `data-tooltip` attributes.
+
+Returns the `TooltipService` of the nearest `WovenProvider`. `show` waits 120ms, then reads `data-tooltip` (the text), `data-tooltip-position` (top, bottom, start, end, top-start, top-end, bottom-start or bottom-end; anything else renders top) and `data-tooltip-theme` (light or dark; anything else keeps the default look), snapshots the trigger rectangle and sets the trigger's `aria-describedby` to `wu-tooltip-active` unless it already has one. It watches `data-tooltip` for live text and hides once the attribute is removed. The module also re-exports `TOOLTIP_ID`, that id, from `utils/constants`, so server code reads the string there. Throws outside a `WovenProvider`.
+
+- Kind: service
+- Source: `src/services/tooltip.ts`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+const tooltip = useTooltip();
+tooltip.show(buttonRef.current);
+tooltip.hide();
+```
+
+```tsx
+<Button text="Hover me" data-tooltip="Default placement is top" />
+```
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `show` | `(trigger)` | Shows the trigger's tooltip after the delay; ignored for the current trigger or one without `data-tooltip` |
+| `hide` | `()` | Hides, cancels a pending show and removes the `aria-describedby` it wrote |
+| `isCurrentTrigger` | `(element) => boolean` | True while the element owns the visible or pending tooltip |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `content` | Tooltip text; null while hidden |
+| `placement` | Logical placement |
+| `theme` | "light" or "dark" from `data-tooltip-theme`; null for the default look |
+| `anchor` | `DOMRect` snapshot of the trigger |
+| `target` | Trigger element, from which the host picks its layer |
+| `isVisible` | True while `content` is set |
+| `aria-describedby` | Written on a trigger that has none, removed on hide |
+
+## useWovenStorage
+
+Keeps kit UI state, such as data table layouts, in the browser's `localStorage` as JSON.
+
+Returns the `WovenStorageService` of the nearest `WovenProvider`. Every key is prefixed with `keyPrefix`, `woven-` by default. The host app sets `keyPrefix` to scope keys per user; left at the default, keys are shared by everyone using the browser. Storage errors are swallowed: an unreadable or unparsable value returns the default, a failed write or remove does nothing. Throws outside a `WovenProvider`.
+
+- Kind: service
+- Source: `src/services/woven-storage.ts`
+- Since: 1.0.0
+
+### Usage
+
+```tsx
+const wovenStorage = useWovenStorage();
+wovenStorage.keyPrefix = `woven-${user.id}-`;
+```
+
+```tsx
+wovenStorage.set('table-units', { hidden: ['email'] });
+const layout = wovenStorage.get('table-units', {});
+wovenStorage.remove('table-units');
+```
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `get` | `(key, defaultValue = null) => value` | The parsed value under the prefixed key, else `defaultValue` |
+| `set` | `(key, value)` | Stores the value as JSON |
+| `remove` | `(key)` | Deletes the key |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `keyPrefix` | Plain property prepended to every key; set it once, for example after sign-in |
+
+## constants
+
+Shared maps from the kit's prop words to `@wovenui/components` modifier classes.
+
+`VARIANT_CLASSES` maps a `Button` variant to its kit modifier (ghost renders `quiet`, secondary and subtle render `subtle`; success, warning and info have no kit button equivalent). `VARIANTS` lists the role words of the kit variants, `TAG_MODIFIERS` maps a variant to its tag modifier, and `SIZE_MAP` folds the five size words into the kit's `sm` and `lg` (md and unknown sizes have no entry, so they add no modifier). All four are frozen. `TOOLTIP_ID` is the id of the one tooltip `TooltipHost` renders, which `useTooltip` writes into a trigger's `aria-describedby`.
+
+- Kind: util
+- Source: `src/utils/constants.ts`
+- Since: 1.0.0
+
+### Usage
+
+```ts
+import { VARIANT_CLASSES, SIZE_MAP } from '@wovenui/react';
+
+const classes = ['wu-btn', VARIANT_CLASSES[variant], SIZE_MAP[size]].filter(Boolean).join(' ');
+```
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `lookup` | `(map, key) => string` | The map's own value for a string key, else `undefined`, so an unknown word or an inherited name such as `toString` adds no class |
+
+## dialog-focus
+
+Focus trap, focus restore and scroll lock shared by every modal dialog; `isTopmostDialog` tells app code whether its dialog is the one on top (for keyboard shortcuts inside a modal).
+
+Keeps a module stack of open dialogs, oldest first. The first open saves the body `overflow` and sets it to hidden; the last release restores it. Only the topmost dialog traps Tab, with a capture listener on the document that also pulls focus back from outside. Dialogs removed without releasing are swept from the stack. Positive `tabindex` inside a dialog is not supported: tab order is document order.
+
+- Kind: util
+- Source: `src/utils/dialog-focus.ts`
+- Since: 1.0.0
+
+### Usage
+
+```ts
+import { openDialog, focusFirstControl } from '@wovenui/react/utils/dialog-focus';
+
+const release = openDialog(dialogElement);
+focusFirstControl(dialogElement);
+// on close
+release();
+```
+
+```ts
+import { openDialog, isTopmostDialog } from '@wovenui/react/utils/dialog-focus';
+
+const releaseOuter = openDialog(outer);
+const releaseInner = openDialog(inner);
+isTopmostDialog(inner); // true: the inner dialog owns Escape and Tab
+releaseInner();
+releaseOuter(); // the last release unlocks the page scroll
+```
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `openDialog` | `(element) => release` | Locks scroll, pushes the dialog and traps Tab; the returned function releases once and restores focus to the opener, else to `main` or the body, unless focus already moved elsewhere |
+| `focusFirstControl` | `(element)` | Focuses the first visible focusable control that is not read only and not a `wu-modal-close`, `wu-drawer-close` or `wu-field-help`; else the first focusable; else the dialog |
+| `isTopmostDialog` | `(element) => boolean` | Whether this dialog owns Escape and the Tab trap |
+| `resetDialogStateForTesting` | `()` | Clears the module stack between tests |
+
+### States
+
+| State | Description |
+| --- | --- |
+| `overflow` | Body `overflow` is hidden while any dialog is open |
+
+## Limitations
+
+- **No `ref` on server components under React 18.3.** Server components are plain functions without `forwardRef`, a client API. On React 19, where `ref` is a prop, the ref reaches the root element; on 18.3 React drops it with a warning. Client components forward `ref` on both.
+- **`DataTable` is a client component.** It starts with `'use client'`, keeps its state in TanStack Table and needs a `WovenProvider` for layout storage and its editor menus. In a server tree, render it from a client boundary.
+- **`DataTable` has no row virtualization.** It renders every row it is given. Page large data sets with `Pagination` or on the server.
+- **One dialog from code at a time.** `useDialogs().confirm()` and `alert()` reject while another dialog from the service is open; they do not queue.
+- **No router integration.** `Button` with `href` renders a plain `a`. For client-side navigation, use your router's link component, or a `Button` without `href` that calls the router's navigate function in `onClick`. The Ember-only route arguments are not ported.
+- **A Sass build step is required.** The styles ship as SCSS (`@wovenui/react/styles/index`), compiled with your `@wovenui/core` configuration by a bundler that resolves the package `sass` exports. There is no prebuilt CSS file for this package.
+- **No icons ship.** `Icon` and `icon` props render Phosphor icon font classes; the app loads the font.
+- **Tests run in jsdom, not a real browser.** The suite uses Vitest and jsdom with a `showModal()` shim and hand-set element rectangles, so layout, overlay positioning and native dialog behavior are not covered by automated browser tests in this package.
+
+## Anti-patterns
+
+1. **`'use client'` only to render a server component.** `Card`, `Icon` and the other server components render in server code as they are.
+2. **Importing server components from `@wovenui/react` in server code.** The entry re-exports the whole kit, client components included. Import from the component module.
+3. **Hooks outside `WovenProvider`.** `useDialogs`, `useLayer`, `useNotifications`, `useTooltip` and `useWovenStorage` throw without a provider above them, and so do the components that use them, such as `DataTable`.
+4. **Mounting the hosts twice.** `WovenProvider` mounts `ToastRegion`, `LayerHost`, `TooltipHost` and `DialogHost`. Mount them yourself only with `hosts={false}`.
+5. **Core CSS tooltips and `TooltipHost` together.** Configure core with `$feature-flags: ("tooltips": false)`, or two tooltips show.
+6. **Inventing props.** Unknown props raise no error: they pass through to the element named under Attributes, where React writes or warns about them, and the component ignores them. Use only the props listed for each component.
+7. **Rebuilding a kit component from its classes.** A hand-written `<dialog className="wu-modal">` has the look but none of the focus trap, focus return, scroll lock or layer. Use `Modal`.
+8. **Expecting a controlled overlay to close itself.** `Modal`, `Drawer` and `ConfirmModal` call `onClose`; the caller sets `open` to false.
+9. **New `columns` or `rows` arrays on every render.** Keep them stable, as with any TanStack table.
+10. **`primary` as a color word.** The role is `brand`.
+
+## Anti-hallucination table
+
+| Wrong | Correct | Notes |
+| --- | --- | --- |
+| `<Button variant="primary">` | `<Button variant="brand">` | Unknown variants render the default look |
+| `<Button isLoading>` | `<Button loading>` | `loading` shows the spinner, sets `aria-busy` and disables the button |
+| `<Button>` meant to submit a form | `<Button type="submit">` | The default `type` is `button` |
+| `class="mt-4"` | `className="mt-4"` | `className` is appended to the kit classes |
+| `<Icon name="trash" />` | `<Icon icon="trash" />` | Renders `ph ph-trash` |
+| `<Badge count={5} />` | `<Badge count value={5} />` | `count` is a boolean for the standalone count look; the number is `value` |
+| `<Modal isOpen={open} onHide={close}>` | `<Modal open={open} onClose={close}>` | Nothing is in the DOM while `open` is false |
+| `<button commandfor="m" command="show-modal">` to open `Modal` | `open` state passed to `Modal` | The Invoker Commands markup belongs to the plain CSS kit; `Modal` renders its `dialog` only while `open` is true |
+| `<Checkbox onChange={(e) => set(e.target.checked)} />` | `<Checkbox onChange={(checked) => set(checked)} />` | Controls pass the new value first and the event second |
+| `<Input onChange={...} />` for every keystroke | `<Input onInput={(value) => ...} />` | `onChange` is the native change event, on blur or Enter |
+| `<Dropdown onChange={...} />` | `<Dropdown onSelect={(value, option) => ...} />` | `onChange` is the wrapper `div` event, not a pick |
+| `<DataTable data={rows} columns={[{ accessorKey: 'name', header: 'Name' }]} />` | `<DataTable rows={rows} columns={[{ name: 'Name', valuePath: 'name' }]} />` | TanStack runs inside; the props are the kit's |
+| Rows without `id` | Every row has a unique `id` | Selection, editing and the row test hook match by `id` |
+| `useToast()`, `toast.success()` | `useNotifications().success(message)` | Also `info`, `warning`, `error` (sticky by default), `remove`, `clear` |
+| `useDialogs()` in a component outside `WovenProvider` | Call it under `WovenProvider` | Throws `useDialogs() needs a <WovenProvider> above it` |
+| `<Tooltip content="...">` | `data-tooltip="..."` on the trigger | No `Tooltip` component; `TooltipHost` reads the attribute |
+| `data-tooltip-light` | `data-tooltip-theme="light"` | Or `"dark"` |
+| `<TooltipHost />` next to the default `WovenProvider` | `<WovenProvider hosts={false}>` with each host mounted once | The provider already mounts the hosts |
+| `ref` on `Card` under React 18.3 | A ref on your own wrapper element, or React 19 | Server components take no `ref` on 18.3 |
+| `import { Card } from '@wovenui/react'` in a server component | `import { Card } from '@wovenui/react/components/card'` | The entry re-exports client components too |
+| `import ... from '@wovenui/react/components/-use-dialog'` | The public component or hook | `-` prefixed modules are private; the exports map blocks them |

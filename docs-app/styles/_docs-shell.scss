@@ -1,0 +1,192 @@
+// Docs shell in the look of the wovenui.com docs: the site header from _site.scss, a sidebar whose rows take the
+// main site's Starlight rules (.sidebar-content li a in _starlight.scss), the content column and a footer.
+@use "../../../../core/src/styles/index" as *;
+@use "../../../../landing/src/styles/chrome";
+
+$sidebar-width: 18.75rem;
+$header-height: token(space-16);
+$wide: 50rem;
+
+.docs-layout {
+    @include media-up($wide) {
+        display: flex;
+        align-items: flex-start;
+    }
+}
+
+.docs-sidebar {
+    @include apply(bg(base), font-size(md));
+
+    padding: token(space-4);
+    border-block-end: token(border-width-1) solid token(border-regular);
+
+    @include media-up($wide) {
+        position: sticky;
+        top: $header-height;
+        flex-shrink: 0;
+        inline-size: $sidebar-width;
+        max-block-size: calc(100dvh - #{$header-height});
+        overflow-y: auto;
+        border-block-end: 0;
+        border-inline-end: token(border-width-1) solid token(border-regular);
+        scrollbar-width: thin;
+    }
+
+    summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.2em 0.5em;
+        border-radius: token(radius-sm);
+        line-height: 1.4;
+        cursor: pointer;
+        list-style: none;
+        user-select: none;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &:hover {
+            @include chrome.hover-fill;
+        }
+    }
+
+    svg.caret {
+        flex-shrink: 0;
+
+        @media (prefers-reduced-motion: no-preference) {
+            transition: transform token(duration-200) token(ease-in-out);
+        }
+    }
+
+    [dir="rtl"] & svg.caret {
+        transform: rotateZ(180deg);
+    }
+
+    [open] > summary svg.caret {
+        transform: rotateZ(90deg);
+    }
+}
+
+// Below the wide breakpoint the page list folds into one disclosure; from it up the list is always shown.
+.docs-sidebar .docs-nav__toggle {
+    @include font(semibold);
+
+    @include media-up($wide) {
+        display: none;
+    }
+}
+
+.docs-nav {
+    @include media-up($wide) {
+        &::details-content {
+            content-visibility: visible;
+            block-size: auto;
+        }
+    }
+}
+
+.docs-nav__groups {
+    @include apply(flex, col, gap(4), mt(2), mb(0), p(0));
+
+    list-style: none;
+
+    @include media-up($wide) {
+        margin-block-start: 0;
+    }
+}
+
+.docs-nav__heading {
+    @include apply(font(semibold), text-color(regular));
+}
+
+.docs-nav__list {
+    @include apply(my(0), ms(2), p(0));
+
+    list-style: none;
+    border-inline-start: token(border-width-1) solid token(border-regular);
+}
+
+.docs-nav__link {
+    @include apply(block, font-size(sm), text-color(muted), no-underline);
+
+    padding: 0.3em 0.5em;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+
+    &[aria-current="page"] {
+        @include font(semibold);
+    }
+}
+
+// Content column: Starlight's padding and reading width
+.docs-main {
+    flex: 1;
+    min-inline-size: 0;
+}
+
+.woven-page {
+    @include apply(py(6), px(4), px(6) md);
+
+    max-inline-size: 60rem;
+}
+
+// Previous and next links: Starlight's pagination, carded by _starlight.scss
+.docs-footer {
+    @include apply(flex, col, gap(8), pt(4), pb(10), px(4), px(6) md);
+
+    max-inline-size: 60rem;
+}
+
+.pagination-links {
+    @include apply(grid, gap(4));
+
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+
+    a {
+        @include apply(flex, col, gap(1), text-color(muted), font-size(sm), no-underline);
+
+        overflow-wrap: anywhere;
+
+        &[rel="next"] {
+            grid-column: -2;
+            align-items: flex-end;
+            text-align: end;
+        }
+    }
+
+    .link-title {
+        @include apply(font-size(xl), leading(tight), text-color(regular));
+    }
+}
+
+.docs-source-links {
+    @include apply(flex, wrap, gap-y(2), gap-x(6), pt(4), font-size(xs));
+
+    border-block-start: token(border-width-2) solid token(border-regular);
+
+    :is(span, a) {
+        @include apply(text-color(muted), no-underline);
+    }
+
+    a:hover {
+        @include text-color(regular);
+    }
+}
+
+// Direction switch in the header, beside the theme toggle
+.site-dir-toggle {
+    @include apply(font-size(xs), font(semibold));
+
+    font-family: token(font-family-mono);
+}
+
+// Full-width header row on the docs pages
+.site-header--docs .site-container {
+    max-width: none;
+
+    @include media-up(md) {
+        padding-inline: token(space-6);
+    }
+}

@@ -1,0 +1,78 @@
+# WovenUI React
+
+> `@wovenui/react` is a set of 70 typed React components over the `@wovenui/components` CSS kit, styled by `@wovenui/core` tokens. 35 of them are server components with no `'use client'` directive; dialogs use the native `dialog` element and menus the native `popover` attribute. Peer range `react` `^18.3.0 || ^19.0.0`; tested on React 18.3 and 19. The sibling kit for Ember is `@wovenui/ember` (https://wovenui.com/ember/).
+
+Give an AI coding assistant [llms-full.txt](https://wovenui.com/react/llms-full.txt): every component with its props, callbacks and blocks, plus rules, limitations, anti-patterns and an anti-hallucination table.
+
+## Getting started
+
+- [Overview](https://wovenui.com/react/docs/)
+- [Hosts and services](https://wovenui.com/react/docs/internals/)
+- [Utilities](https://wovenui.com/react/docs/utilities/)
+
+## Actions
+
+- [Button](https://wovenui.com/react/docs/button/)
+
+## Data display
+
+- [Avatar](https://wovenui.com/react/docs/avatar/)
+- [Badge](https://wovenui.com/react/docs/badge/)
+- [List](https://wovenui.com/react/docs/list/)
+- [Tag](https://wovenui.com/react/docs/tag/)
+- [Timeline](https://wovenui.com/react/docs/timeline/)
+
+## Feedback and status
+
+- [Alert](https://wovenui.com/react/docs/alert/)
+- [Dot, Spinner, Skeleton](https://wovenui.com/react/docs/indicators/)
+- [Empty state](https://wovenui.com/react/docs/empty-state/)
+- [Progress](https://wovenui.com/react/docs/progress/)
+
+## Surfaces and text
+
+- [Card and Stat](https://wovenui.com/react/docs/card/)
+- [Code](https://wovenui.com/react/docs/code/)
+- [Divider](https://wovenui.com/react/docs/divider/)
+- [Panel and Toolbar](https://wovenui.com/react/docs/panel/)
+- [Typography](https://wovenui.com/react/docs/typography/)
+
+## Navigation and layout
+
+- [Breadcrumb](https://wovenui.com/react/docs/breadcrumb/)
+- [Page header](https://wovenui.com/react/docs/page-header/)
+- [Pagination](https://wovenui.com/react/docs/pagination/)
+- [Shell](https://wovenui.com/react/docs/shell/)
+
+## Forms
+
+- [Checkbox, Radio, Toggle](https://wovenui.com/react/docs/checkbox/)
+- [Field and layout](https://wovenui.com/react/docs/field/)
+- [Form](https://wovenui.com/react/docs/form/)
+- [Input, Textarea, Select](https://wovenui.com/react/docs/input/)
+- [Segmented](https://wovenui.com/react/docs/segmented/)
+
+## Overlays and disclosure
+
+- [Accordion](https://wovenui.com/react/docs/accordion/)
+- [Confirm dialog](https://wovenui.com/react/docs/confirm/)
+- [Drawer](https://wovenui.com/react/docs/drawer/)
+- [Dropdown](https://wovenui.com/react/docs/dropdown/)
+- [Modal](https://wovenui.com/react/docs/modal/)
+- [Popover](https://wovenui.com/react/docs/popover/)
+- [Tooltip](https://wovenui.com/react/docs/tooltip/)
+
+## Interactive components
+
+- [Table](https://wovenui.com/react/docs/table/)
+- [Tabs](https://wovenui.com/react/docs/tabs/)
+
+## Patterns
+
+- [Page recipes](https://wovenui.com/react/docs/recipes/)
+
+## Guides for AI assistants
+
+- [WovenUI React llms-full.txt](https://wovenui.com/react/llms-full.txt): every React component, prop, callback, block and hook
+- [WovenUI Components llms-full.txt](https://wovenui.com/components/llms-full.txt): the CSS kit markup, modifiers, parts and states the React components render
+- [WovenUI core llms-full.txt](https://wovenui.com/llms-full.txt): tokens, themes, utility classes, mixins and configuration

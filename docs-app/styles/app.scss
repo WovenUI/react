@@ -1,0 +1,24 @@
+// The main site's theme, imported from ../../landing/src as wovenui.scss loads it, never copied: layer order,
+// the site's core configuration module, then its chrome partials. The kit's TooltipHost draws the tooltips,
+// so core's CSS tooltips are off.
+@use "../../../../landing/src/styles/layers";
+@use "../../../../landing/src/styles/woven-config" as cfg;
+@use "../../../../core/src/styles/index" as woven with (
+    $generate-utility-classes: true,
+    $parent-selector: ".wovenui",
+    $brand: cfg.$brand,
+    $light-theme: cfg.$light-theme,
+    $high-contrast-light: cfg.$high-contrast-light,
+    $high-contrast-dark: cfg.$high-contrast-dark,
+    $feature-flags: ("tooltips": false)
+);
+@use "../../../../landing/src/styles/starlight";
+@use "../../../../landing/src/styles/site";
+@use "../../../../landing/src/styles/landing";
+@use "../../../../landing/src/styles/guides";
+
+// The React kit, then the docs shell, the React landing page and the docs page helpers.
+@use "../../styles/index";
+@use "./docs-shell";
+@use "./landing-page";
+@use "./woven-showcase";
