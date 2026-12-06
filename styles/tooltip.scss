@@ -1,0 +1,173 @@
+// wu-tooltip - the single floating hint element owned by TooltipHost
+@use "@wovenui/core/mixins" as woven;
+@use "./mixins/bem" as *;
+@use "./mixins/var" as *;
+@use "./common/var" as *;
+
+@include b(tooltip) {
+  // Core's own tooltip values (colors, shadow color, radius, type, motion), so it matches a core CSS tooltip.
+  @include woven.tooltip-variables;
+  @include wu-root("tooltip", (
+    // Replaces core's z-tooltip: the host layer stacks with the kit's modal scale.
+    "ZIndex": wu-z(modal),
+    // Core's large tooltip width.
+    "MaxWidth": var(--wu-tooltip--WidthLarge),
+    // Core's bubble padding (components/_tooltips.scss).
+    "PaddingBlock": 0.5em,
+    "PaddingInline": 1em,
+    "LineHeight": 1.4,
+    // Core's arrow: a 9px half-width, 6px tall triangle.
+    "ArrowWidth": 18px,
+    "ArrowHeight": 6px,
+    // Arrow center 16px from the box corner, as core and the host's ARROW_LEAD.
+    "ArrowInset": 7px,
+    // Written inline by TooltipHost when the box would leave the viewport.
+    "ShiftX": 0px,
+    "ShiftY": 0px,
+    "ArrowShiftX": 0px,
+    "ArrowShiftY": 0px,
+  ));
+
+  position: fixed;
+  z-index: wu-var("tooltip", "ZIndex");
+  // Kept off `transform`, which the placement modifiers own.
+  translate: wu-var("tooltip", "ShiftX") wu-var("tooltip", "ShiftY");
+  inline-size: max-content;
+  max-inline-size: wu-var("tooltip", "MaxWidth");
+  padding-block: wu-var("tooltip", "PaddingBlock");
+  padding-inline: wu-var("tooltip", "PaddingInline");
+  font-size: wu-var("tooltip", "FontSize");
+  font-weight: wu-var("tooltip", "FontWeight");
+  line-height: wu-var("tooltip", "LineHeight");
+  text-transform: wu-var("tooltip", "TextTransform");
+  color: wu-var("tooltip", "Color");
+  background-color: wu-var("tooltip", "Background");
+  border-radius: wu-var("tooltip", "BorderRadius");
+  box-shadow: 0 3px 7px wu-var("tooltip", "ShadowColor");
+  pointer-events: none;
+  animation: wu-tooltip-in wu-var("tooltip", "TransitionDuration") wu-var("tooltip", "TransitionTimingFunction");
+
+  @include reduced-motion {
+    animation: none;
+  }
+
+  &-arrow {
+    position: absolute;
+    inline-size: wu-var("tooltip", "ArrowWidth");
+    block-size: wu-var("tooltip", "ArrowHeight");
+    background-color: wu-var("tooltip", "Background");
+  }
+
+  // Offsets below are physical on purpose: the host applies the RTL swap before it writes the modifier.
+  @include m(top) {
+    transform: translateX(-50%);
+
+    .wu-tooltip-arrow {
+      bottom: calc(-1 * #{wu-var("tooltip", "ArrowHeight")});
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      left: 50%;
+      margin-left: calc(#{wu-var("tooltip", "ArrowWidth")} / -2);
+      translate: wu-var("tooltip", "ArrowShiftX") 0;
+    }
+  }
+
+  // Corner modifiers name where the box SITS: m-top-left extends leftward from the trigger.
+  @include m(top-left) {
+    transform: translate(-100%, -100%);
+
+    .wu-tooltip-arrow {
+      bottom: calc(-1 * #{wu-var("tooltip", "ArrowHeight")});
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      right: wu-var("tooltip", "ArrowInset");
+      translate: wu-var("tooltip", "ArrowShiftX") 0;
+    }
+  }
+
+  @include m(top-right) {
+    transform: translateY(-100%);
+
+    .wu-tooltip-arrow {
+      bottom: calc(-1 * #{wu-var("tooltip", "ArrowHeight")});
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      left: wu-var("tooltip", "ArrowInset");
+      translate: wu-var("tooltip", "ArrowShiftX") 0;
+    }
+  }
+
+  @include m(bottom) {
+    transform: translateX(-50%);
+
+    .wu-tooltip-arrow {
+      top: calc(-1 * #{wu-var("tooltip", "ArrowHeight")});
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+      left: 50%;
+      margin-left: calc(#{wu-var("tooltip", "ArrowWidth")} / -2);
+      translate: wu-var("tooltip", "ArrowShiftX") 0;
+    }
+  }
+
+  @include m(bottom-left) {
+    transform: translateX(-100%);
+
+    .wu-tooltip-arrow {
+      top: calc(-1 * #{wu-var("tooltip", "ArrowHeight")});
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+      right: wu-var("tooltip", "ArrowInset");
+      translate: wu-var("tooltip", "ArrowShiftX") 0;
+    }
+  }
+
+  @include m(bottom-right) {
+    .wu-tooltip-arrow {
+      top: calc(-1 * #{wu-var("tooltip", "ArrowHeight")});
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+      left: wu-var("tooltip", "ArrowInset");
+      translate: wu-var("tooltip", "ArrowShiftX") 0;
+    }
+  }
+
+  // left/right are physical: the host resolves start/end before choosing them.
+  @include m(left) {
+    transform: translateY(-50%);
+
+    .wu-tooltip-arrow {
+      right: calc(-1 * #{wu-var("tooltip", "ArrowHeight")});
+      inset-block-start: 50%;
+      inline-size: wu-var("tooltip", "ArrowHeight");
+      block-size: wu-var("tooltip", "ArrowWidth");
+      margin-block-start: calc(#{wu-var("tooltip", "ArrowWidth")} / -2);
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+      translate: 0 wu-var("tooltip", "ArrowShiftY");
+    }
+  }
+
+  @include m(right) {
+    transform: translateY(-50%);
+
+    .wu-tooltip-arrow {
+      left: calc(-1 * #{wu-var("tooltip", "ArrowHeight")});
+      inset-block-start: 50%;
+      inline-size: wu-var("tooltip", "ArrowHeight");
+      block-size: wu-var("tooltip", "ArrowWidth");
+      margin-block-start: calc(#{wu-var("tooltip", "ArrowWidth")} / -2);
+      clip-path: polygon(100% 0, 0 50%, 100% 100%);
+      translate: 0 wu-var("tooltip", "ArrowShiftY");
+    }
+  }
+
+  @include m(surface) {
+    --wu-tooltip--Color: var(--wu-text-regular);
+    --wu-tooltip--Background: var(--wu-bg-surface);
+  }
+}
+
+// Opacity only; a transform here would clobber the centering transform.
+@keyframes wu-tooltip-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

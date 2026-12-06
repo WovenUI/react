@@ -1,0 +1,6 @@
+// Sizes to content under any flex or grid parent, not only a core `.flex` one; `w-full` still stretches it.
+@layer components {
+  .wu-segmented {
+    align-self: start;
+  }
+}

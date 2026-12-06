@@ -1,0 +1,313 @@
+// DataTable: looks the kit wu-table has no part for yet. Every rule is an upstream candidate for @wovenui/components.
+@use "@wovenui/core/mixins" as woven;
+
+$pin-shadow: color-mix(in srgb, #{woven.token(text-regular)} 15%, transparent);
+
+@layer components {
+  // Upstream candidate (framed table): outline and radius without lines between columns.
+  .data-table {
+    overflow: hidden;
+    background-color: woven.token(bg-surface);
+    border: woven.token(border-width-1) solid woven.token(border-regular);
+    border-radius: woven.token(radius-md);
+  }
+
+  // Upstream candidate (column widths): header widths set by the table hold, the rest share the space.
+  .data-table table {
+    table-layout: fixed;
+  }
+
+  // Upstream candidate (sticky header bound): a default scroll height when the page sets no --wu-table--MaxHeight.
+  .data-table--sticky-header .wu-table-scroll {
+    max-block-size: var(--wu-table--MaxHeight, calc(100dvh - 240px));
+  }
+
+  // Upstream candidate (one-line cells): cell content cut with an ellipsis at the end edge.
+  .data-table__cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // Upstream candidate (one-line headers): a long sort label is cut, not wrapped.
+  .data-table .wu-table-sort {
+    max-inline-size: 100%;
+
+    > span {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  // Upstream candidate (header parts): the resize handle and drop line sit on the header cell.
+  .data-table thead th {
+    position: relative;
+  }
+
+  // Upstream candidate (clickable rows): pointer cursor on body rows.
+  .data-table--row-click tbody tr {
+    cursor: pointer;
+  }
+
+  // Upstream candidate (select cell): the checkbox centered in its column.
+  .data-table__select {
+    display: flex;
+    justify-content: center;
+  }
+
+  // Upstream candidate (pinned columns, several per side): opaque cells with the kit row tint laid over them.
+  .data-table .wu-table :is(th, td)[data-wu-pin] {
+    position: sticky;
+    z-index: 1;
+    background:
+      linear-gradient(var(--wu-kit-table-tint, transparent), var(--wu-kit-table-tint, transparent)),
+      var(--wu-table--Background, #{woven.token(bg-surface)});
+  }
+
+  // Upstream candidate (pinned columns): pinned header cells stay above the sticky header and the body.
+  .data-table .wu-table > thead [data-wu-pin] {
+    z-index: calc(#{woven.token(z-hover)} + 1);
+  }
+
+  // Upstream candidate (pinned columns): edge shadow where the other columns scroll under the start pins.
+  .data-table [data-wu-pin="start"][data-wu-pin-edge] {
+    box-shadow: woven.token(space-2) 0 woven.token(space-2) calc(-1 * #{woven.token(space-2)}) $pin-shadow;
+
+    &:dir(rtl) {
+      box-shadow: calc(-1 * #{woven.token(space-2)}) 0 woven.token(space-2) calc(-1 * #{woven.token(space-2)}) $pin-shadow;
+    }
+  }
+
+  // Upstream candidate (pinned columns): edge shadow where the other columns scroll under the end pins.
+  .data-table [data-wu-pin="end"][data-wu-pin-edge] {
+    box-shadow: calc(-1 * #{woven.token(space-2)}) 0 woven.token(space-2) calc(-1 * #{woven.token(space-2)}) $pin-shadow;
+
+    &:dir(rtl) {
+      box-shadow: woven.token(space-2) 0 woven.token(space-2) calc(-1 * #{woven.token(space-2)}) $pin-shadow;
+    }
+  }
+
+  // Upstream candidate (resize handle): wide hit area on the end edge of a header cell.
+  .data-table__resize {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: woven.token(space-2);
+    cursor: col-resize;
+    touch-action: none;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: 0;
+      inline-size: woven.token(border-width-2);
+      background: transparent;
+    }
+
+    &:focus-visible {
+      outline: woven.token(border-focus-width) solid woven.token(border-focus);
+      outline-offset: 0;
+    }
+  }
+
+  // Upstream candidate (resize handle): the line shows on header hover, brand while hovered, focused or dragged.
+  .data-table thead th:hover > .data-table__resize::after {
+    background: woven.token(border-strong);
+  }
+
+  // Upstream candidate (resize handle): active line.
+  .data-table thead th > .data-table__resize:is(:hover, :focus-visible, [data-wu-resizing])::after {
+    background: woven.token(brand);
+  }
+
+  // Upstream candidate (grab handle): a dotted grip button drawn in CSS, before the header label or the row's first cell.
+  .data-table__grab {
+    display: inline-block;
+    flex: none;
+    inline-size: woven.token(space-3);
+    block-size: woven.token(space-4);
+    margin: 0;
+    margin-inline-end: woven.token(space-1);
+    padding: 0;
+    vertical-align: middle;
+    color: woven.token(text-subtle);
+    background: radial-gradient(circle, currentcolor 1px, transparent 1.5px) 0 0 / 6px 6px;
+    border: 0;
+    border-radius: woven.token(radius-xs);
+    cursor: grab;
+
+    &:hover {
+      color: woven.token(text-regular);
+    }
+
+    &:active {
+      cursor: grabbing;
+    }
+
+    &:focus-visible {
+      outline: woven.token(border-focus-width) solid woven.token(border-focus);
+      outline-offset: 0;
+    }
+  }
+
+  // Upstream candidate (drop line): the edge of the header cell a dragged column would land next to.
+  .data-table th[data-wu-drop]::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inline-size: woven.token(border-width-2);
+    background: woven.token(brand);
+    pointer-events: none;
+  }
+
+  // Upstream candidate (drop line): column drop before the target.
+  .data-table th[data-wu-drop="before"]::before {
+    inset-inline-start: 0;
+  }
+
+  // Upstream candidate (drop line): column drop after the target.
+  .data-table th[data-wu-drop="after"]::before {
+    inset-inline-end: 0;
+  }
+
+  // Upstream candidate (drop line): the edge of the row a dragged row would land next to.
+  .data-table tbody tr[data-wu-drop="before"] > * {
+    box-shadow: inset 0 woven.token(border-width-2) 0 woven.token(brand);
+  }
+
+  // Upstream candidate (drop line): row drop after the target.
+  .data-table tbody tr[data-wu-drop="after"] > * {
+    box-shadow: inset 0 calc(-1 * #{woven.token(border-width-2)}) 0 woven.token(brand);
+  }
+
+  // Upstream candidate (drag ghost): the label that follows the pointer while a column or row is dragged.
+  .data-table__ghost {
+    padding-block: woven.token(space-2);
+    padding-inline: woven.token(space-3);
+    color: woven.token(text-regular);
+    font-size: woven.token(font-size-sm);
+    white-space: nowrap;
+    background: woven.token(bg-raised);
+    border: woven.token(border-width-1) solid woven.token(brand);
+    border-radius: woven.token(radius-sm);
+    box-shadow: woven.token(shadow-md);
+    pointer-events: none;
+  }
+
+  // Upstream candidate (edit cell): an empty editable cell keeps a line-high target for the double click.
+  .data-table__cell[data-wu-editable] {
+    min-block-size: 1lh;
+    cursor: text;
+  }
+
+  // Upstream candidate (edit cell): the editor fills the cell.
+  .data-table__editor {
+    min-inline-size: 0;
+  }
+
+  // Upstream candidate (edit cell): a number editor in a numeric column keeps the column's end alignment.
+  .data-table td.wu-table-num .data-table__editor input {
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  // Upstream candidate (tree indent): the first cell indents by depth, with the expand toggle or grab button before it.
+  .data-table__lead {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    padding-inline-start: calc(var(--data-table-depth, 0) * #{woven.token(space-5)});
+
+    > .data-table__cell,
+    > .data-table__editor {
+      flex: 1;
+    }
+  }
+
+  // Upstream candidate (tree indent): a leaf row keeps the toggle's room, so its text lines up with its siblings.
+  .data-table__expand-space {
+    flex: none;
+    inline-size: woven.token(space-6);
+    margin-inline-end: woven.token(space-1);
+  }
+
+  // Upstream candidate (tree rows): child rows on the base background.
+  .data-table--tree tbody tr[data-wu-child] > td {
+    background-color: woven.token(bg-base);
+  }
+
+  // Upstream candidate (table toolbar): the column picker sits above the table, at the end edge.
+  .data-table-shell__toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-block-end: woven.token(space-2);
+  }
+
+  // Upstream candidate (column picker): a popover with the kit dropdown's menu padding, heading and rows.
+  .wu-popover:has(.data-table-options) {
+    min-inline-size: 10rem;
+    padding: woven.token(space-1);
+
+    .wu-popover-title {
+      margin: 0;
+      padding-block: woven.token(space-2) woven.token(space-1);
+      padding-inline: woven.token(space-3);
+      color: woven.token(text-muted);
+      font-size: woven.token(font-size-xs);
+    }
+  }
+
+  // Upstream candidate (column picker): the list scrolls on its own, so the heading and Reset stay in view.
+  .data-table-options {
+    max-block-size: min(20rem, 50dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    .wu-checkbox-input {
+      margin-block-start: 0;
+    }
+
+    .wu-checkbox-label {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  // Stacked: below sm the kit wu-table stacked turns rows into cards; the frame steps back and cells wrap.
+  @include woven.media-down(sm) {
+    .data-table.data-table--stacked {
+      overflow: visible;
+      background: none;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .data-table.data-table--stacked .wu-table td[data-wu-pin] {
+      position: static;
+      background: none;
+      box-shadow: none;
+    }
+
+    .data-table--stacked :is(.data-table__cell, .data-table__lead) {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: space-between;
+      gap: woven.token(space-3);
+      min-inline-size: 0;
+      overflow: visible;
+      white-space: normal;
+    }
+
+    .data-table--stacked td:has(> .data-table__cell:empty) {
+      display: none;
+    }
+
+    .data-table--stacked td:has(> .data-table__cell > .wu-table-empty):not(:has(> .data-table__cell > :not(.wu-table-label, .wu-table-empty))) {
+      display: none;
+    }
+  }
+}
