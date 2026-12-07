@@ -250,6 +250,10 @@ const ANTI_HALLUCINATION = [
   table(
     ['Wrong', 'Correct', 'Notes'],
     [
+      ['`npm install -D sass-embedded @wovenui/core @wovenui/components @wovenui/react`', '`npm install @wovenui/react` and `npm install -D sass-embedded @wovenui/core`', 'The kit ships runtime code, so it is a regular dependency; it brings `@wovenui/components` as its own dependency'],
+      ['Any `react` and `react-dom` the app happens to have', `\`react\` and \`react-dom\` \`${PKG.peerDependencies.react}\``, 'The peer range; older React fails the peer check'],
+      ["`import '@wovenui/react/styles.css'`", '`@use "@wovenui/react/styles/index";` in the global stylesheet, after core is configured', 'The kit ships SCSS only, no prebuilt CSS'],
+      ['A `\'use client\'` providers file to wrap `WovenProvider` in a Next.js layout', '`<WovenProvider>` rendered in the server root layout', 'The provider module is marked `\'use client\'`, so the layout stays a server component'],
       ['`<Button variant="primary">`', '`<Button variant="brand">`', 'Unknown variants render the default look'],
       ['`<Button isLoading>`', '`<Button loading>`', '`loading` shows the spinner, sets `aria-busy` and disables the button'],
       ['`<Button>` meant to submit a form', '`<Button type="submit">`', 'The default `type` is `button`'],
@@ -298,7 +302,7 @@ function llms(docs, server) {
     CHOOSING,
     '## Install',
     [
-      '- `pnpm add @wovenui/react @wovenui/components @wovenui/core sass-embedded`. `@wovenui/core` is a peer dependency the app configures; `react` and `react-dom` are peers too.',
+      '- `npm install @wovenui/react`, then `npm install -D sass-embedded @wovenui/core`. The kit ships runtime code, so it is a regular dependency; core and `sass-embedded` are build-time only. `@wovenui/core` is a peer dependency the app configures; `react` and `react-dom` are peers too. `@wovenui/components` is a dependency of the kit and installs with it.',
       '- In the global stylesheet, configure core first with its utility classes on and its CSS tooltips off, then load the kit once: `@use "@wovenui/core" as * with ($generate-utility-classes: true, $feature-flags: ("tooltips": false));` followed by `@use "@wovenui/react/styles/index";`. The kit markup uses core utility classes, so they must be on; with the CSS tooltips off, one tooltip shows, not two. Compile through a bundler that resolves the package `sass` exports, such as Vite.',
       '- Wrap the app once in `<WovenProvider>` (`import { WovenProvider } from \'@wovenui/react\';`). It holds the services and mounts the hosts after the app content, in this order: `ToastRegion`, `LayerHost`, `TooltipHost`, `DialogHost`. With `hosts={false}` the app mounts the four hosts itself, in the same order, inside the provider.',
       '- Icons: `Icon` and every `icon` prop that is a lowercase kebab name render Phosphor icon font classes (`ph ph-{name}`). The kit ships no icons; the app loads the Phosphor icon font.',
@@ -338,6 +342,7 @@ function llmsIndex(docs, server) {
       '## Guides for AI assistants',
       [
         `- [WovenUI React docs](${SITE}/docs/)`,
+        `- [WovenUI React docs index](${SITE}/llms.txt): every docs page with its link`,
         `- [WovenUI React llms-full.txt](${SITE}/llms-full.txt): every React component, prop, callback, block and hook`,
         `- [WovenUI Components llms-full.txt](${KIT_GUIDE}): the CSS kit markup, modifiers, parts and states the React components render`,
         `- [WovenUI core llms-full.txt](${CORE_GUIDE}): tokens, themes, utility classes, mixins and configuration`,

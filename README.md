@@ -16,10 +16,11 @@ Typed React components that render the WovenUI components kit and own its state.
 ## Install
 
 ```bash
-pnpm add @wovenui/react @wovenui/components @wovenui/core sass-embedded
+npm install @wovenui/react
+npm install -D sass-embedded @wovenui/core
 ```
 
-`@wovenui/core` is a peer dependency: your app configures it. `react` and `react-dom` are peers too. `@wovenui/components` is a dependency of the kit; it is named here because it provides the `wu-*` classes the components render.
+The kit ships runtime code, so it is a regular dependency. `@wovenui/core` and `sass-embedded` are used only at build time. `@wovenui/core` is a peer dependency: your app configures it. `react` and `react-dom` are peers too. `@wovenui/components`, which provides the `wu-*` classes the components render, is a dependency of the kit and installs with it.
 
 ## Setup
 
