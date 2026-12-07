@@ -1,6 +1,6 @@
 # @wovenui/react conventions
 
-Read this, then `src/components/button.tsx`, `src/components/spinner.tsx` and `test/button.test.tsx`, before writing a component. They are the reference. Match them. The behavior reference is the Ember kit (`uikits/ember/src/components/<name>.gjs`): read the `.gjs` file and port it, never rewrite from memory. The shared rules for every framework kit are in `uikits/FRAMEWORK_KITS.md`.
+Read this, then `src/components/button.tsx`, `src/components/spinner.tsx` and `test/button.test.tsx`, before writing a component. They are the reference. Match them. The behavior reference is the Ember kit (`ember/src/components/<name>.gjs`): read the `.gjs` file and port it, never rewrite from memory. The shared rules for every framework kit are in `notes/FRAMEWORK_KITS.md`.
 
 ## File layout
 
@@ -14,7 +14,8 @@ src/utils/<name>.ts          public helpers with a @util block (constants.ts, di
 src/utils/-<name>.ts         private helpers (classNames, hasNode)
 styles/                      index.scss and the kit parts the CSS kit lacks, same layout as ember/styles
 test/<name>.test.tsx         one file per component, named after it; hooks are use-<name>.test.tsx
-scripts/                     build-docs.mjs, check-coverage.mjs, prerender.mjs and og.mjs (docs prerender and share images)
+scripts/                     build-docs.mjs, check-coverage.mjs and try.mjs
+generated/                   components.json and support.json from build-docs.mjs (gitignored), read by check-coverage.mjs and the docs site
 ```
 
 A new component is a named export in `src/index.ts`. A part that only its parent uses (`button-inner.tsx`) is not exported from `src/index.ts`, carries no doc block and is documented and tested in its parent.
@@ -88,7 +89,7 @@ Commands:
 pnpm test                              # every test, the dist build check and the style compile included
 pnpm vitest run test/button.test.tsx   # one file
 pnpm test:coverage                     # gate one: 100 percent of statements, branches, functions and lines in src
-pnpm run docs                          # components.json, llms-full.txt and llms.txt, README list
+pnpm run docs                          # generated/components.json and support.json, dist/llms-full.txt and llms.txt, README list
 pnpm check:coverage                    # gate two: every documented prop, callback and block in its test file
 pnpm try                               # version matrix: typecheck and the suite on each React line, in copies under the temp folder; any console error or warning fails
 pnpm typecheck

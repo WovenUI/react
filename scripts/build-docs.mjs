@@ -1,6 +1,5 @@
-// Reads the doc block of every src/{components,services,utils}/**/*.{ts,tsx} into
-// docs-app/generated/components.json and support.json, llms-full.txt and llms.txt (in dist/ and docs-app/public/)
-// and the README component list.
+// Reads the doc block of every src/{components,services,utils}/**/*.{ts,tsx} into dist/llms-full.txt, dist/llms.txt,
+// the README component list and generated/components.json and support.json (contract coverage and the docs site).
 // Grammar: CONVENTIONS.md. Usage: node scripts/build-docs.mjs [--allow-missing]
 // Malformed blocks always fail. A source file without a block fails unless --allow-missing;
 // a component that src/index.ts does not export is a part, documented in its parent.
@@ -324,22 +323,24 @@ function llms(docs, server) {
   ].join('\n\n') + '\n';
 }
 
-// llms.txt (https://llmstxt.org): the docs pages in sidebar order, then the full guides.
-async function llmsIndex(docs, server) {
-  const { NAV_SECTIONS, docsPath } = await import('../docs-app/nav.ts');
+// llms.txt (https://llmstxt.org): the components, services and utils by kind, then the guides. The docs site serves
+// its own llms.txt with a link to each page.
+function llmsIndex(docs, server) {
   const components = docs.filter((d) => d.kind === 'component').length;
-  const link = (title, url, note) => `- [${title}](${url})${note ? `: ${note}` : ''}`;
+  const first = (paragraphs) => paragraphs[0].split(/(?<=\.)\s/)[0];
+  const GROUPS = [['component', 'Components'], ['service', 'Services'], ['util', 'Utils']];
   return [
     '# WovenUI React',
-    `> \`${PKG.name}\` is a set of ${components} typed React components over the \`@wovenui/components\` CSS kit, styled by \`@wovenui/core\` tokens. ${server.length} of them are server components with no \`'use client'\` directive; dialogs use the native \`dialog\` element and menus the native \`popover\` attribute. Peer range \`react\` \`${PKG.peerDependencies.react}\`; tested on React ${words(testedReact())}. The sibling kit for Ember is \`@wovenui/ember\` (${EMBER_SITE}).`,
-    `Give an AI coding assistant [llms-full.txt](${SITE}/llms-full.txt): every component with its props, callbacks and blocks, plus rules, limitations, anti-patterns and an anti-hallucination table.`,
-    ...NAV_SECTIONS.map((group) => [`## ${group.label}`, group.items.map((item) => link(item.label, `${SITE}${docsPath(item.path)}`)).join('\n')].join('\n\n')),
+    `> \`${PKG.name}\` is a set of ${components} typed React components over the \`@wovenui/components\` CSS kit, styled by \`@wovenui/core\` tokens. ${server.length} of them are server components with no \`'use client'\` directive; dialogs use the native \`dialog\` element and menus the native \`popover\` attribute. Peer range \`react\` \`${PKG.peerDependencies.react}\`; tested on React ${REACT_TESTED}. The sibling kit for Ember is \`@wovenui/ember\` (${EMBER_SITE}).`,
+    `Give an AI coding assistant [llms-full.txt](${SITE}/llms-full.txt): every component with its props, callbacks and blocks, plus rules, limitations, anti-patterns and an anti-hallucination table. Docs: ${SITE}/docs/.`,
+    ...GROUPS.map(([kind, label]) => [`## ${label}`, docs.filter((d) => d.kind === kind).map((d) => `- [${d.name}](${SITE}/llms-full.txt): ${first(d.description)}`).join('\n')].join('\n\n')),
     [
       '## Guides for AI assistants',
       [
-        link('WovenUI React llms-full.txt', `${SITE}/llms-full.txt`, 'every React component, prop, callback, block and hook'),
-        link('WovenUI Components llms-full.txt', KIT_GUIDE, 'the CSS kit markup, modifiers, parts and states the React components render'),
-        link('WovenUI core llms-full.txt', CORE_GUIDE, 'tokens, themes, utility classes, mixins and configuration'),
+        `- [WovenUI React docs](${SITE}/docs/)`,
+        `- [WovenUI React llms-full.txt](${SITE}/llms-full.txt): every React component, prop, callback, block and hook`,
+        `- [WovenUI Components llms-full.txt](${KIT_GUIDE}): the CSS kit markup, modifiers, parts and states the React components render`,
+        `- [WovenUI core llms-full.txt](${CORE_GUIDE}): tokens, themes, utility classes, mixins and configuration`,
       ].join('\n'),
     ].join('\n\n'),
   ].join('\n\n') + '\n';
@@ -385,17 +386,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(problems.join('\n'));
     process.exit(1);
   }
-  mkdirSync(join(root, 'docs-app/generated'), { recursive: true });
+  mkdirSync(join(root, 'generated'), { recursive: true });
   mkdirSync(join(root, 'dist'), { recursive: true });
-  writeFileSync(join(root, 'docs-app/generated/components.json'), JSON.stringify({ components: docs }, null, 2) + '\n');
-  writeFileSync(join(root, 'docs-app/generated/support.json'), JSON.stringify({ reactTested: REACT_TESTED }, null, 2) + '\n');
-  mkdirSync(join(root, 'docs-app/public'), { recursive: true });
-  const guide = llms(docs, server);
-  writeFileSync(join(root, 'dist/llms-full.txt'), guide);
-  writeFileSync(join(root, 'docs-app/public/llms-full.txt'), guide);
-  const short = await llmsIndex(docs, server);
-  writeFileSync(join(root, 'dist/llms.txt'), short);
-  writeFileSync(join(root, 'docs-app/public/llms.txt'), short);
+  writeFileSync(join(root, 'generated/components.json'), JSON.stringify({ components: docs }, null, 2) + '\n');
+  const support = { reactTested: REACT_TESTED, reactPeer: PKG.peerDependencies.react, components: docs.filter((d) => d.kind === 'component').length, serverComponents: server.length };
+  writeFileSync(join(root, 'generated/support.json'), JSON.stringify(support, null, 2) + '\n');
+  writeFileSync(join(root, 'dist/llms-full.txt'), llms(docs, server));
+  writeFileSync(join(root, 'dist/llms.txt'), llmsIndex(docs, server));
   updateReadme(docs);
   console.log(`build-docs: ${docs.length} documented${missing.length ? `, ${missing.length} files without a block` : ''}`);
 }

@@ -5,7 +5,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const DOCS = join(root, 'docs-app/generated/components.json');
+const DOCS = join(root, 'generated/components.json');
 const TESTS = join(root, 'test');
 
 // Parts tested inside their parent: invocation name to the parent test file name (without .test.tsx).

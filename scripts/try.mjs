@@ -45,7 +45,7 @@ const scenarios = [
   },
 ];
 
-const skipped = new Set(['node_modules', 'dist', 'coverage', 'dist-docs', '.git']);
+const skipped = new Set(['node_modules', 'dist', 'coverage', 'generated', '.git']);
 const args = process.argv.slice(2);
 const dirFlag = args.indexOf('--dir');
 const workDir = dirFlag === -1 ? join(tmpdir(), 'wovenui-react-try') : args.splice(dirFlag, 2)[1];

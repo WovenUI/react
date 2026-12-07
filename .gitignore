@@ -1,8 +1,7 @@
 /dist/
 /node_modules/
 /coverage/
-/docs-app/generated/
+/generated/
 .DS_Store
 *.log
-/dist-docs/
 /.impeccable/

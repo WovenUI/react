@@ -242,7 +242,7 @@ Every component is a named export of `@wovenui/react`, and also of its own modul
 
 ## AI guide
 
-`llms-full.txt` ships in `dist` and is also at [wovenui.com/react/llms-full.txt](https://wovenui.com/react/llms-full.txt). Give it to an AI coding assistant so it writes correct React code: every component, its props, callbacks and blocks. `llms.txt`, beside it in `dist` and at [wovenui.com/react/llms.txt](https://wovenui.com/react/llms.txt), is the short index in the llmstxt.org format.
+`llms-full.txt` ships in `dist` and is also at [wovenui.com/react/llms-full.txt](https://wovenui.com/react/llms-full.txt). Give it to an AI coding assistant so it writes correct React code: every component, its props, callbacks and blocks. `llms.txt`, beside it in `dist`, is the short index in the llmstxt.org format: every component, service and util with its first sentence. [wovenui.com/react/llms.txt](https://wovenui.com/react/llms.txt) indexes the docs pages.
 
 ## Documentation
 
