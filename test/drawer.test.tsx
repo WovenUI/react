@@ -38,6 +38,20 @@ describe('Drawer', () => {
     onClosed = vi.fn<() => void>();
   });
 
+  test('bodyLabel names the body as a focusable scroll region', async () => {
+    const { rerender } = render(<Drawer open title="Terms" onClose={onClose} />);
+    await settle();
+    expect(el('[data-test-wu-drawer-body]').hasAttribute('tabindex'), 'no label, no tab stop').toBe(false);
+    expect(el('[data-test-wu-drawer-body]').hasAttribute('role')).toBe(false);
+
+    rerender(<Drawer open title="Terms" bodyLabel="Terms text" onClose={onClose} />);
+    await settle();
+    expect(el('[data-test-wu-drawer-body]').getAttribute('role')).toBe('region');
+    expect(el('[data-test-wu-drawer-body]').getAttribute('tabindex')).toBe('0');
+    expect(el('[data-test-wu-drawer-body]').getAttribute('aria-label')).toBe('Terms text');
+    expect(el(DRAWER).hasAttribute('bodylabel'), 'not forwarded to the dialog').toBe(false);
+  });
+
   test('it mounts on open, opens as a modal, and unmounts after the leave transition', async () => {
     const inside = (
       <button type="button" id="inside">

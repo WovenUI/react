@@ -15,13 +15,17 @@ export class NotificationsService extends Store {
   #nextId = 0;
   #timers = new Set<ReturnType<typeof setTimeout>>();
   #expiries = new Map<number, number>();
+  #left = new Map<number, number>();
+  #paused = false;
 
   add(message: string, type = 'info', duration = 4000): number {
     const id = ++this.#nextId;
     this.toasts = [...this.toasts, { id, message, type }];
     this.notify();
 
-    if (duration > 0) {
+    if (duration > 0 && this.#paused) {
+      this.#left.set(id, duration);
+    } else if (duration > 0) {
       this.#expiries.set(id, Date.now() + duration);
       this.#schedule(id, duration);
     }
@@ -55,14 +59,32 @@ export class NotificationsService extends Store {
 
   remove(id: number): void {
     this.#expiries.delete(id);
+    this.#left.delete(id);
     this.toasts = this.toasts.filter((t) => t.id !== id);
     this.notify();
   }
 
   clear(): void {
     this.#expiries.clear();
+    this.#left.clear();
     this.toasts = [];
     this.notify();
+  }
+
+  pause(): void {
+    if (this.#paused) return;
+    this.#paused = true;
+    this.destroy();
+    for (const [id, expiry] of this.#expiries) this.#left.set(id, Math.max(0, expiry - Date.now()));
+    this.#expiries.clear();
+  }
+
+  unpause(): void {
+    if (!this.#paused) return;
+    this.#paused = false;
+    for (const [id, left] of this.#left) this.#expiries.set(id, Date.now() + left);
+    this.#left.clear();
+    this.resume();
   }
 
   // Cancels pending auto-dismiss timers; called when the provider unmounts.
@@ -84,8 +106,9 @@ export class NotificationsService extends Store {
  *
  * Returns the `NotificationsService` of the nearest `WovenProvider`. Each toast is
  * `{ id, message, type }`. A toast with a duration above 0 removes itself after that many
- * milliseconds; a duration of 0 keeps it until `remove` or `clear`. Throws outside a
- * `WovenProvider`.
+ * milliseconds; a duration of 0 keeps it until `remove` or `clear`. `ToastRegion` calls
+ * `pause` while the pointer or focus is in the region and `unpause` when both leave, so the timers
+ * keep the time they had left. Throws outside a `WovenProvider`.
  *
  * @method add (message, type = "info", duration = 4000) => id - Queues a toast and returns its id
  * @method success (message, duration = 4000) => id - Queues a success toast
@@ -94,6 +117,8 @@ export class NotificationsService extends Store {
  * @method error (message, duration = 0) => id - Queues an error toast, sticky by default
  * @method remove (id) - Dismisses one toast
  * @method clear () - Dismisses all toasts
+ * @method pause () - Stops every auto-dismiss timer, keeping the time left
+ * @method unpause () - Restarts the timers `pause` stopped
  * @state toasts - Array of `{ id, message, type }` entries, oldest first
  * @example tsx
  *   const notifications = useNotifications();

@@ -70,6 +70,51 @@ describe('useNotifications', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  test('pause keeps the time left and unpause restarts it', () => {
+    vi.useFakeTimers();
+    const service = new NotificationsService();
+    service.success('Saved', 1000);
+
+    vi.advanceTimersByTime(600);
+    service.pause();
+    vi.advanceTimersByTime(5000);
+    expect(service.toasts).toHaveLength(1);
+
+    service.unpause();
+    vi.advanceTimersByTime(399);
+    expect(service.toasts).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(service.toasts).toHaveLength(0);
+  });
+
+  test('a toast added while paused waits for unpause', () => {
+    vi.useFakeTimers();
+    const service = new NotificationsService();
+    service.pause();
+    service.pause();
+    service.info('Pending', 1000);
+    vi.advanceTimersByTime(5000);
+    expect(service.toasts).toHaveLength(1);
+
+    service.unpause();
+    service.unpause();
+    vi.advanceTimersByTime(1000);
+    expect(service.toasts).toHaveLength(0);
+  });
+
+  test('remove and clear drop paused timers', () => {
+    vi.useFakeTimers();
+    const service = new NotificationsService();
+    const id = service.info('One', 1000);
+    service.pause();
+    service.remove(id);
+    service.info('Two', 1000);
+    service.clear();
+    service.unpause();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   test('outside a WovenProvider the hook throws a clear error', () => {
     // React 18 logs the thrown error; React 19 does not.
     allowConsoleError(/The above error occurred in the <Probe> component/);

@@ -35,6 +35,18 @@ describe('Modal', () => {
     onClose = vi.fn<() => void>();
   });
 
+  test('bodyLabel names the body as a focusable scroll region', () => {
+    const { rerender } = render(<Modal open title="Terms" onClose={onClose} />);
+    expect(el(BODY).hasAttribute('tabindex'), 'no label, no tab stop').toBe(false);
+    expect(el(BODY).hasAttribute('role')).toBe(false);
+
+    rerender(<Modal open title="Terms" bodyLabel="Terms text" onClose={onClose} />);
+    expect(el(BODY).getAttribute('role')).toBe('region');
+    expect(el(BODY).getAttribute('tabindex')).toBe('0');
+    expect(el(BODY).getAttribute('aria-label')).toBe('Terms text');
+    expect(el(MODAL).hasAttribute('bodylabel'), 'not forwarded to the dialog').toBe(false);
+  });
+
   test('a closed modal renders nothing', () => {
     const { rerender } = render(<Modal open={false} title="Edit" onClose={onClose} />);
     expect(document.querySelector(MODAL)).toBeNull();

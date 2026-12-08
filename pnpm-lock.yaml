@@ -15,8 +15,8 @@ importers:
         specifier: 9.3.1
         version: 9.3.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wovenui/components':
-        specifier: ^1.4.3
-        version: 1.4.3(@wovenui/core@2.6.1(sass-embedded@1.108.2)(sass@1.108.2))(sass-embedded@1.108.2)(sass@1.108.2)
+        specifier: ^1.4.4
+        version: 1.4.4(@wovenui/core@2.6.1(sass-embedded@1.108.2)(sass@1.108.2))(sass-embedded@1.108.2)(sass@1.108.2)
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: ^0.18.5
@@ -585,8 +585,8 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
-  '@wovenui/components@1.4.3':
-    resolution: {integrity: sha512-zWK/06ZIaQYmmsiUWNh7OoqiI4ID+e166LOEkWJYkYHXgt3TD8TxbE8JX4MrisSTxlO8vo0VVZuSSHD6MjeNKw==}
+  '@wovenui/components@1.4.4':
+    resolution: {integrity: sha512-q29ELkQRZChvXoTXkvbjiApRvIpMzkyVKZ3t5orsv36elCzJ21mCcGaL+pk/j4NS5ka0GVFaGk9QlCuXI9+Ktw==}
     engines: {node: '>=14.0.0'}
     peerDependencies:
       '@wovenui/core': ^2.5.0
@@ -1933,7 +1933,7 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  '@wovenui/components@1.4.3(@wovenui/core@2.6.1(sass-embedded@1.108.2)(sass@1.108.2))(sass-embedded@1.108.2)(sass@1.108.2)':
+  '@wovenui/components@1.4.4(@wovenui/core@2.6.1(sass-embedded@1.108.2)(sass@1.108.2))(sass-embedded@1.108.2)(sass@1.108.2)':
     dependencies:
       '@wovenui/core': 2.6.1(sass-embedded@1.108.2)(sass@1.108.2)
     optionalDependencies:

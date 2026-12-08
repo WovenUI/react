@@ -21,6 +21,7 @@ export interface DrawerProps extends Omit<ComponentProps<'dialog'>, 'open' | 'ti
   animated?: boolean;
   closeOnBackdrop?: boolean;
   closeOnEsc?: boolean;
+  bodyLabel?: string;
   onClose?: () => void;
   onClosed?: () => void;
   header?: ReactNode | ((titleId: string) => ReactNode);
@@ -48,6 +49,7 @@ export interface DrawerProps extends Omit<ComponentProps<'dialog'>, 'open' | 'ti
  * @arg animated {boolean} [true] - Kit `animated` modifier: slides in and out when the user allows motion; false opens without motion
  * @arg closeOnBackdrop {boolean} [true] - Set false to ignore clicks outside the drawer
  * @arg closeOnEsc {boolean} [true] - Set false to ignore Escape
+ * @arg bodyLabel {string} - Names a scrolling body with no focusable control: the body gets `role="region"`, `tabIndex={0}` and this `aria-label`, so keyboard users can focus and scroll it
  * @callback onClose () - Close requested by the close button, the backdrop or Escape; the caller sets `open` to false
  * @callback onClosed () - After the leave transition has finished, or on unmount while still mounted; reset form state here so it does not flash during the slide out
  * @block header - Content of `wu-drawer-header`; replaces the title and close button. A function receives the title id for `aria-labelledby`
@@ -87,6 +89,7 @@ export const Drawer = /* @__PURE__ */ Object.assign(/* @__PURE__ */ forwardRef<H
   animated,
   closeOnBackdrop,
   closeOnEsc,
+  bodyLabel,
   onClose,
   onClosed,
   header,
@@ -172,7 +175,7 @@ export const Drawer = /* @__PURE__ */ Object.assign(/* @__PURE__ */ forwardRef<H
             </header>
           ) : null}
 
-          <div className="wu-drawer-body" data-test-wu-drawer-body="">
+          <div className="wu-drawer-body" role={bodyLabel ? 'region' : undefined} tabIndex={bodyLabel ? 0 : undefined} aria-label={bodyLabel || undefined} data-test-wu-drawer-body="">
             {hasNode(body) ? body : children}
           </div>
 

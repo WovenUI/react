@@ -122,18 +122,20 @@ $pin-shadow: color-mix(in srgb, #{woven.token(text-regular)} 15%, transparent);
     background: woven.token(brand);
   }
 
-  // Upstream candidate (grab handle): a dotted grip button drawn in CSS, before the header label or the row's first cell.
+  // Upstream candidate (grab handle): a six-dot grip button drawn in CSS, before the header label or the row's first cell.
   .data-table__grab {
     display: inline-block;
     flex: none;
-    inline-size: woven.token(space-3);
-    block-size: woven.token(space-4);
+    align-self: center;
+    inline-size: 8px;
+    block-size: 12px;
+    min-block-size: 0;
     margin: 0;
     margin-inline-end: woven.token(space-1);
     padding: 0;
     vertical-align: middle;
-    color: woven.token(text-subtle);
-    background: radial-gradient(circle, currentcolor 1px, transparent 1.5px) 0 0 / 6px 6px;
+    color: woven.token(text-muted);
+    background: radial-gradient(circle, currentcolor 1px, transparent 1.5px) 0 0 / 4px 4px;
     border: 0;
     border-radius: woven.token(radius-xs);
     cursor: grab;

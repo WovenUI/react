@@ -20,6 +20,7 @@ export interface ModalProps extends Omit<ComponentProps<'dialog'>, 'open' | 'tit
   showClose?: boolean;
   closeOnBackdrop?: boolean;
   closeOnEsc?: boolean;
+  bodyLabel?: string;
   onClose?: () => void;
   header?: ReactNode | ((titleId: string) => ReactNode);
   body?: ReactNode;
@@ -45,6 +46,7 @@ export interface ModalProps extends Omit<ComponentProps<'dialog'>, 'open' | 'tit
  * @arg showClose {boolean} [true] - Pass false to hide the header close button; only applies to the `title` header
  * @arg closeOnBackdrop {boolean} [true] - Pass false to ignore a click outside the dialog
  * @arg closeOnEsc {boolean} [true] - Pass false to ignore Escape
+ * @arg bodyLabel {string} - Names a scrolling body with no focusable control: the body gets `role="region"`, `tabIndex={0}` and this `aria-label`, so keyboard users can focus and scroll it
  * @callback onClose () - Close requested by the close button, the backdrop or Escape; set `open` to false in response
  * @block header - Content of `wu-modal-header`; replaces the title, subtitle and close button; a function receives the title id to put on your heading
  * @block body - Content of `wu-modal-body`; wins over children
@@ -89,6 +91,7 @@ function ModalDialog({
   showClose,
   closeOnBackdrop,
   closeOnEsc,
+  bodyLabel,
   onClose,
   header,
   body,
@@ -137,7 +140,7 @@ function ModalDialog({
         </header>
       ) : null}
 
-      <div className="wu-modal-body" data-test-wu-modal-body="">
+      <div className="wu-modal-body" role={bodyLabel ? 'region' : undefined} tabIndex={bodyLabel ? 0 : undefined} aria-label={bodyLabel || undefined} data-test-wu-modal-body="">
         {hasNode(body) ? body : children}
       </div>
 

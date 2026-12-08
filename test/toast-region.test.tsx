@@ -1,6 +1,6 @@
 import { act, fireEvent } from '@testing-library/react';
 import { createRef } from 'react';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ToastRegion } from '../src/components/toast-region';
 import { renderWithServices } from './helpers';
 
@@ -8,6 +8,10 @@ const region = () => document.querySelector<HTMLElement>('[data-test-wu-toast-re
 const toasts = () => document.querySelectorAll('[data-test-toast]');
 
 describe('ToastRegion', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   test('renders the toast region as a polite log', () => {
     renderWithServices(<ToastRegion />);
 
@@ -92,5 +96,73 @@ describe('ToastRegion', () => {
     renderWithServices(<ToastRegion ref={ref} />);
 
     expect(ref.current).toBe(region());
+  });
+
+  test('pauses the timers while the pointer is in the region', () => {
+    vi.useFakeTimers();
+    const { services } = renderWithServices(<ToastRegion />);
+    act(() => {
+      services.notifications.success('Saved', 1000);
+    });
+
+    fireEvent.mouseEnter(region());
+    act(() => vi.advanceTimersByTime(5000));
+    expect(toasts(), 'kept while hovered').toHaveLength(1);
+
+    fireEvent.mouseLeave(region());
+    act(() => vi.advanceTimersByTime(1000));
+    expect(toasts(), 'gone after the pointer leaves').toHaveLength(0);
+  });
+
+  test('pauses the timers while focus is in the region', () => {
+    vi.useFakeTimers();
+    const { services } = renderWithServices(<ToastRegion />);
+    act(() => {
+      services.notifications.success('Saved', 1000);
+    });
+    const dismiss = document.querySelector<HTMLElement>('[data-test-toast-dismiss]')!;
+
+    act(() => dismiss.focus());
+    fireEvent.mouseLeave(region());
+    act(() => vi.advanceTimersByTime(5000));
+    expect(toasts(), 'kept while focused, even when the pointer leaves').toHaveLength(1);
+
+    act(() => dismiss.blur());
+    act(() => vi.advanceTimersByTime(1000));
+    expect(toasts(), 'gone after focus leaves').toHaveLength(0);
+  });
+
+  test('dismissing a toast resumes the other timers', () => {
+    vi.useFakeTimers();
+    const { services } = renderWithServices(<ToastRegion />);
+    act(() => {
+      services.notifications.info('Heads up', 0);
+      services.notifications.success('Saved', 1000);
+    });
+
+    fireEvent.mouseEnter(region());
+    fireEvent.click(document.querySelector('[data-test-toast-type="info"] [data-test-toast-dismiss]')!);
+    act(() => vi.advanceTimersByTime(1000));
+
+    expect(toasts()).toHaveLength(0);
+  });
+
+  test('caller pointer and focus handlers still run', () => {
+    const calls: string[] = [];
+    renderWithServices(
+      <ToastRegion
+        onMouseEnter={() => calls.push('enter')}
+        onMouseLeave={() => calls.push('leave')}
+        onFocus={() => calls.push('focus')}
+        onBlur={() => calls.push('blur')}
+      />,
+    );
+
+    fireEvent.mouseEnter(region());
+    fireEvent.mouseLeave(region());
+    fireEvent.focus(region());
+    fireEvent.blur(region());
+
+    expect(calls).toEqual(['enter', 'leave', 'focus', 'blur']);
   });
 });

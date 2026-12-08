@@ -3,4 +3,5 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - '@wovenui/components@1.4.3'
+  - '@wovenui/components@1.4.4'
   - '@wovenui/core@2.6.1'

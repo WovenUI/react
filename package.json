@@ -1,6 +1,6 @@
 {
   "name": "@wovenui/react",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "WovenUI components for React: typed components and an SCSS layer over @wovenui/components.",
   "keywords": [
     "react",
@@ -87,7 +87,7 @@
   "dependencies": {
     "@dnd-kit/react": "0.5.3",
     "@tanstack/react-table": "9.3.1",
-    "@wovenui/components": "^1.4.3"
+    "@wovenui/components": "^1.4.4"
   },
   "peerDependencies": {
     "@wovenui/core": "^2.6.1",
@@ -102,7 +102,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "@wovenui/components": "^1.4.3",
+    "@wovenui/components": "^1.4.4",
     "@wovenui/core": "^2.6.1",
     "jsdom": "^31.0.1",
     "publint": "^0.3.25",
